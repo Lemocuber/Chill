@@ -1,0 +1,97 @@
+# Architecture
+
+Chill should be built as a React Native + Expo app with a local Node backend proxy. Android background-ish recording requires a custom Expo dev build with native foreground-service support; Expo Go is only suitable for early foreground UI work.
+
+## Components
+
+- Mobile app: React Native + Expo UI, microphone capture, foreground-service lifecycle, local storage, alert presentation, and device validation.
+- Audio capture: `expo-audio`, preferably `useAudioStream()` for live PCM buffers; do not use deprecated `expo-av`.
+- Recording fallback: chunked `useAudioRecorder()` only if live background streaming fails on the target device.
+- Android foreground service: persistent notification, user-started recording, lifecycle control, and stop action.
+- Local Node proxy: LAN WebSocket endpoint for app and web clients; provider API keys loaded from `.env`.
+- Qwen ASR provider: DashScope Qwen realtime ASR over server-side WebSocket, hidden behind the proxy.
+- Decision provider: DeepSeek through the OpenAI-compatible API at `https://api.deepseek.com`, using `deepseek-v4-flash` for low-latency classification.
+- Web harness: foreground browser UI for ASR, prompt, and decision-loop testing only.
+
+## Runtime Flow
+
+1. App starts a recording session from a visible user action.
+2. Android foreground service starts and posts the persistent notification.
+3. `expo-audio` captures microphone audio.
+4. App normalizes audio to PCM16 mono 16 kHz in about 100 ms chunks.
+5. App sends chunks to the local Node proxy over LAN WebSocket.
+6. Proxy forwards audio to Qwen realtime ASR using `input_audio_buffer.append`.
+7. Qwen server-side VAD emits partial transcripts, final transcripts, and built-in emotion labels.
+8. Proxy forwards normalized ASR events to the app.
+9. App stores raw audio, ASR events, timestamps, and session state for debug.
+10. Decision logic evaluates final transcripts, recent context, and Qwen emotion.
+11. If risk crosses the MVP threshold, the app triggers display, soft SFX, and haptic feedback.
+12. Stop sends `session.finish`, waits for final ASR events, persists final logs, then tears down recording and sockets.
+
+## ASR Pipeline
+
+- Use the existing Qwen ASR handoff as the provider contract.
+- Send no DashScope credentials to the mobile app or browser.
+- Use server-side VAD for utterance boundaries.
+- Expected audio shape: PCM16 little-endian, mono, 16 kHz, about 100 ms per chunk.
+- At 16 kHz, 100 ms is 1,600 samples or 3,200 bytes.
+- Display partial transcript as `text + stash`.
+- Store final transcript from `transcript`.
+- Treat Qwen `emotion` as provider metadata, not as a complete product decision.
+- On Stop, finish the upstream session before closing sockets to avoid losing final transcript or emotion events.
+
+## Decision Pipeline
+
+- MVP classifier input:
+  - Latest final transcript.
+  - Recent transcript window.
+  - Qwen emotion label.
+  - Recent alert cooldown state.
+  - Basic session timing.
+- Use `deepseek-v4-flash` via the OpenAI-compatible DeepSeek endpoint.
+- Disable thinking for low-latency alert classification unless tests show accuracy requires it.
+- Return a small structured result: risk level, reason code, suggested Chinese nudge, and cooldown recommendation.
+- Keep classifier prompts and outputs in debug storage.
+- Use deterministic local guardrails around the model result:
+  - Suppress repeated alerts during cooldown.
+  - Suppress empty or low-confidence ASR segments.
+  - Prefer no alert over a harsh or diagnostic message.
+
+## Android Recording Constraints
+
+- Android background-ish MVP means the user enters the app, taps Start, then recording can continue with a visible notification.
+- Recording must not start silently in the background.
+- Use a foreground service for microphone recording beyond the foreground UI.
+- The notification should show active recording state and provide a clear stop path if feasible.
+- Test on real Android hardware because emulator and web behavior do not prove background reliability.
+- Validate behavior with screen off, app backgrounded, notification visible, network interruption, and battery saver conditions.
+- Expect OEM-specific restrictions; document exact device model, OS version, and battery settings during tests.
+
+## Web Limits
+
+- Web is a foreground test harness only.
+- Browser microphone capture can validate ASR formatting, LAN proxy behavior, transcript display, and decision prompts.
+- Web cannot validate Android foreground services, persistent notification behavior, app process survival, or real mobile background microphone policies.
+- Web must also connect through the Node proxy so provider secrets remain server-side.
+
+## Storage Approach
+
+- Default Android debug path should be app external files under `/sdcard/Android/data/<package>/files`.
+- Organize by session id and timestamp.
+- Suggested layout:
+  - `sessions/<sessionId>/audio/`
+  - `sessions/<sessionId>/asr-events.jsonl`
+  - `sessions/<sessionId>/decisions.jsonl`
+  - `sessions/<sessionId>/alerts.jsonl`
+  - `sessions/<sessionId>/session.json`
+- Use JSONL for streaming events so partial sessions remain inspectable after crashes.
+- Keep secrets out of files and logs.
+- Add retention controls before any broader user testing.
+
+## Provider Boundaries
+
+- Mobile app and web client only know the LAN proxy URL.
+- Node proxy owns provider credentials, endpoint selection, and provider-specific event translation.
+- `.env` stores `DASHSCOPE_API_KEY`, DeepSeek API key, selected Qwen region, and local port settings.
+- Proxy logs must redact API keys and avoid large raw audio dumps.
+- Production deployment later needs app authentication, rate limiting, transport security, and a data-retention policy.
