@@ -14,7 +14,7 @@
 - [x] Create the React Native + Expo project structure.
 - [x] Add Android custom dev build configuration through Expo app config.
 - [x] Add `expo-audio` recording dependency.
-- [ ] Add foreground-service/native module strategy needed for Android microphone persistence.
+- [x] Add foreground-service/native module strategy needed for Android microphone persistence.
 - [x] Add environment config and docs for LAN proxy URL testing with Android phones.
 - [x] Add basic Chinese UI for connection state, recording state, transcript, and latest nudge.
 
@@ -31,16 +31,17 @@
 
 ## Phase 3: Audio Capture
 
-- [ ] Implement foreground recording with `useAudioStream()`.
-- [ ] Convert or verify PCM16 mono 16 kHz chunk output.
-- [ ] Send about 100 ms chunks to the proxy.
-- [ ] Add chunk timing and dropped-frame debug counters.
-- [ ] Store audio chunks under the session debug directory.
+- [x] Implement foreground web recording and Android `expo-audio` AudioStream wiring.
+- [x] Convert web/native capture to PCM16 mono 16 kHz chunk output.
+- [x] Send about 100 ms chunks to the proxy.
+- [ ] Add dropped-frame debug counters beyond backend chunk sequence/timing metadata.
+- [x] Store audio chunks under the backend session debug directory.
 - [ ] Test fallback design with chunked `useAudioRecorder()` if streaming fails in background.
 
 ## Phase 4: Android Foreground Service
 
-- [ ] Request microphone and notification permissions from a visible user action.
+- [x] Request microphone permission from the visible Start action.
+- [ ] Request Android notification permission from the visible Start action.
 - [ ] Start a foreground service when recording begins.
 - [ ] Show persistent notification with active recording state.
 - [ ] Add a stop path from app UI and, if feasible, notification action.
@@ -64,9 +65,9 @@
 ## Phase 6: Web Harness
 
 - [x] Build foreground browser UI for transcript display and nudge display.
-- [ ] Use the same Node proxy boundary as the app.
 - [x] Use the same Node proxy boundary as the app.
-- [ ] Validate ASR audio formatting and provider event handling with real microphone capture.
+- [x] Implement real web microphone capture to the same Node proxy boundary.
+- [ ] Validate ASR audio formatting and provider event handling with real Qwen credentials.
 - [x] Validate classifier prompt and response parsing in mock mode.
 - [x] Label web results as foreground-only and not Android background proof.
 
@@ -88,7 +89,9 @@
 ## Current Android Status
 
 - LAN-ready mock/backend testing is unblocked when the backend binds to `0.0.0.0` and the mobile app points at the computer LAN IP.
-- Android native microphone streaming, foreground service persistence, PCM chunking, screen-off behavior, and debug audio files under app storage remain deferred validation work.
+- Android native microphone streaming is wired through `expo-audio` AudioStream, but still needs custom dev build and physical-device validation.
+- Foreground service persistence, notification permission flow, screen-off behavior, and debug audio files under Android app external storage remain deferred validation work.
+- Web microphone capture is available for foreground provider testing without Android; backend debug artifacts include raw `audio/input.pcm` and JSONL events.
 
 ## Open Questions
 

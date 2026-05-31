@@ -29,4 +29,17 @@ export const toQwenAudioAppend = (data: Buffer) => ({
   audio: data.toString("base64")
 });
 
-export const normalizeAsrEvent = (event: NormalizedAsrEvent) => event;
+export const normalizeAsrEvent = (event: unknown): NormalizedAsrEvent => {
+  const raw = typeof event === "object" && event ? (event as Record<string, unknown>) : {};
+  const error = typeof raw.error === "object" && raw.error ? (raw.error as Record<string, unknown>) : null;
+  if (raw.type === "error" || error) {
+    return {
+      type: "error",
+      provider: "qwen",
+      providerEventId: raw.event_id,
+      message: String(raw.message || error?.message || "Qwen realtime ASR error"),
+      at: new Date().toISOString()
+    };
+  }
+  return { ...raw, type: String(raw.type || "provider.event") };
+};

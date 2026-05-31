@@ -19,7 +19,7 @@ This repo now contains an npm workspace with:
 - `apps/backend`: TypeScript Node backend with health, decision, and ASR WebSocket boundaries.
 - `packages/shared`: shared event and decision types.
 
-The first buildable baseline uses mock ASR/decision paths by default, so the UI can run on web before Android foreground recording and real provider streaming are validated.
+The web path now uses a real microphone capture loop. Audio stays local to the browser until it is sent as PCM16 chunks to the local backend; the backend is the only process that can call Qwen or DeepSeek.
 
 ## Run Locally
 
@@ -29,6 +29,30 @@ npm install
 npm run dev:backend
 npm run dev:mobile
 ```
+
+Open the Expo web URL printed by `npm run dev:mobile`, usually `http://localhost:8081`. Press Start, grant microphone permission, speak Mandarin, then press Stop. With no provider keys the backend still stores real PCM chunks but emits mock ASR/decision events. With keys configured it proxies to Qwen realtime ASR and DeepSeek.
+
+To test providers, edit `.env`:
+
+```sh
+CHILL_MOCK_ASR=false
+DASHSCOPE_API_KEY=sk-...
+DASHSCOPE_ASR_MODEL=qwen3-asr-flash-realtime-2026-02-10
+DASHSCOPE_REALTIME_WS_BASE=wss://dashscope.aliyuncs.com/api-ws/v1/realtime
+DASHSCOPE_ASR_SAMPLE_RATE=16000
+DASHSCOPE_ASR_AUDIO_FORMAT=pcm
+
+CHILL_MOCK_DECISION=false
+DEEPSEEK_API_KEY=sk-...
+DEEPSEEK_BASE_URL=https://api.deepseek.com
+DEEPSEEK_MODEL=deepseek-v4-flash
+```
+
+Debug files are written under `apps/backend/.data/sessions/<sessionId>/` by default:
+
+- `audio/input.pcm`: raw PCM16 little-endian mono 16 kHz chunks from the app/browser.
+- `audio/audio-events.jsonl`: chunk sizes, sequence numbers, and forward status.
+- `asr-events.jsonl`, `decision-inputs.jsonl`, `decisions.jsonl`, `alerts.jsonl`: normalized provider and app events.
 
 For Android device testing, set `EXPO_PUBLIC_BACKEND_URL` in `.env` to your computer's LAN URL, for example `http://192.168.1.10:3000`.
 Also set the backend host to listen on the LAN:
@@ -40,6 +64,13 @@ EXPO_PUBLIC_BACKEND_URL=http://<computer-lan-ip>:3000
 
 The default `HOST=127.0.0.1` is intentionally loopback-only for local desktop development. `HOST=0.0.0.0` exposes the dev backend to devices on reachable networks, so use it only on trusted LANs and keep provider keys in your local `.env`.
 
+Android notes:
+
+- The app id remains `dev.lemoc.chill`.
+- `expo-audio` AudioStream is wired for native Android PCM capture in the app code, with microphone/background-recording/foreground-service permissions in `apps/mobile/app.json`.
+- Real Android background behavior still requires a custom dev build and physical-device validation. Avoid treating Expo web results as proof of foreground-service, screen-off, or OEM battery behavior.
+- Android external debug storage under `/sdcard/Android/data/dev.lemoc.chill/files` is not yet implemented; current audio/debug artifacts are persisted by the backend data dir.
+
 Useful scripts:
 
 - `npm run dev`: backend and mobile web together.
@@ -48,7 +79,7 @@ Useful scripts:
 - `npm run typecheck`: TypeScript checks for all workspaces.
 - `npm run verify`: typecheck plus lint scripts.
 
-Provider keys stay server-side in `.env`. Without `DASHSCOPE_API_KEY`, the backend uses mock ASR. Without `DEEPSEEK_API_KEY`, the decision endpoint uses deterministic mock classification.
+Provider keys stay server-side in `.env`. The app/browser never calls Qwen or DeepSeek directly. Without `DASHSCOPE_API_KEY`, the backend uses mock ASR. Without `DEEPSEEK_API_KEY`, the decision endpoint uses deterministic mock classification.
 Decision cooldown is enforced by the backend with `CHILL_ALERT_COOLDOWN_MS` defaulting to `45000`, and emitted or suppressed nudges are written to each session's `alerts.jsonl`.
 
 ## Docs

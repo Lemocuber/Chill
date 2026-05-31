@@ -87,6 +87,13 @@ export type PipelineEvent =
   | { type: "session"; state: SessionState; sessionId?: string; detail?: string; at: string }
   | TranscriptEvent
   | { type: "emotion"; sessionId: string; emotion: ChillEmotion; at: string }
+  | {
+      type: "audio";
+      status: "permission" | "capturing" | "stopped" | "unsupported" | "error";
+      detail?: string;
+      platform?: string;
+      at: string;
+    }
   | { type: "decision"; decision: DecisionResult }
   | AlertEvent
   | { type: "error"; message: string; at: string };

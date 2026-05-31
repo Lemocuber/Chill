@@ -23,12 +23,14 @@ export default function ListeningScreen() {
   const pipeline = useRef<ChillPipeline | null>(null);
   const [state, setState] = useState<SessionState>("idle");
   const [connection, setConnection] = useState("未连接");
+  const [audio, setAudio] = useState("麦克风待命");
+  const [errorText, setErrorText] = useState("");
   const [emotion, setEmotion] = useState<ChillEmotion>("unknown");
   const [partial, setPartial] = useState("");
   const [events, setEvents] = useState<Array<TranscriptEvent | AlertEvent>>([]);
   const [nudge, setNudge] = useState("开始后，这里会显示温和提醒。");
 
-  const live = state === "listening" || state === "connecting";
+  const live = state === "listening" || state === "connecting" || state === "finishing";
   const stateLabel = useMemo(() => {
     if (state === "listening") return "正在倾听";
     if (state === "connecting") return "连接中";
@@ -42,8 +44,14 @@ export default function ListeningScreen() {
   }, []);
 
   const onEvent = (event: PipelineEvent) => {
-    if (event.type === "connection") setConnection(event.status === "connected" ? "后端在线" : event.status === "mock" ? "模拟模式" : "离线");
+    if (event.type === "connection") {
+      setConnection(event.status === "connected" ? "Qwen 在线" : event.status === "mock" ? "ASR 模拟" : event.status === "connecting" ? "连接 Qwen" : "离线");
+    }
     if (event.type === "session") setState(event.state);
+    if (event.type === "audio") {
+      setAudio(event.status === "permission" ? "等待授权" : event.status === "capturing" ? "麦克风已开启" : event.status === "stopped" ? "麦克风已停止" : event.status === "unsupported" ? "平台不支持" : "麦克风错误");
+      if (event.status === "error" || event.status === "unsupported") setErrorText(event.detail || "麦克风启动失败。");
+    }
     if (event.type === "emotion") setEmotion(event.emotion);
     if (event.type === "transcript.partial") {
       setPartial(event.text);
@@ -60,11 +68,13 @@ export default function ListeningScreen() {
     }
     if (event.type === "error") {
       setState("error");
-      setConnection(event.message);
+      setErrorText(event.message);
     }
   };
 
   const start = async () => {
+    setErrorText("");
+    setAudio("麦克风待命");
     pipeline.current = await createPipeline();
     pipeline.current.subscribe(onEvent);
     await pipeline.current.start();
@@ -83,6 +93,7 @@ export default function ListeningScreen() {
         <View style={styles.monitorHeader}>
           <StatusPill label={stateLabel} tone={live ? "live" : state === "error" ? "warn" : "idle"} />
           <StatusPill label={connection} tone={connection.includes("在线") ? "ok" : connection.includes("模拟") ? "warn" : "idle"} />
+          <StatusPill label={audio} tone={audio.includes("开启") ? "ok" : audio.includes("错误") || audio.includes("不支持") ? "warn" : "idle"} />
         </View>
         <View style={styles.meter}>
           <Text style={styles.meterText}>{emotionLabel[emotion]}</Text>
@@ -103,7 +114,7 @@ export default function ListeningScreen() {
       <Card>
         <Text style={styles.sectionTitle}>轻提醒</Text>
         <Text style={styles.nudge}>{nudge}</Text>
-        <Text style={styles.helper}>冷却时间 45 秒；提醒只作为暂停和放轻语气的建议。</Text>
+        <Text style={styles.helper}>{errorText || "冷却时间 45 秒；提醒只作为暂停和放轻语气的建议。"}</Text>
       </Card>
 
       <Card>

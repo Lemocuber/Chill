@@ -1,4 +1,5 @@
 import type { DecisionInput, PipelineEvent, TranscriptEvent } from "@chill/shared";
+import { createAudioCapture, type AudioCapture } from "@/audio/capture";
 import { asrWsUrl, backendUrl } from "@/lib/backend";
 import type { ChillPipeline, PipelineListener } from "./types";
 
@@ -7,6 +8,8 @@ const id = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString
 export class BackendChillPipeline implements ChillPipeline {
   private listeners = new Set<PipelineListener>();
   private socket?: WebSocket;
+  private capture?: AudioCapture;
+  private finishTimer?: ReturnType<typeof setTimeout>;
   private sessionId = id("session");
   private startedAt = new Date().toISOString();
   private finals: string[] = [];
@@ -25,23 +28,50 @@ export class BackendChillPipeline implements ChillPipeline {
     this.emit({ type: "session", state: "connecting", sessionId: this.sessionId, at: new Date().toISOString() });
 
     this.socket = new WebSocket(asrWsUrl(this.sessionId));
+    this.socket.binaryType = "arraybuffer";
     this.socket.onopen = () => {
-      this.emit({ type: "connection", status: "connected", detail: backendUrl, at: new Date().toISOString() });
-      this.emit({ type: "session", state: "listening", sessionId: this.sessionId, at: new Date().toISOString() });
       this.socket?.send(JSON.stringify({ type: "client.start", sessionId: this.sessionId }));
+      this.startAudio().catch(error => {
+        this.emit({ type: "error", message: error instanceof Error ? error.message : "麦克风启动失败。", at: new Date().toISOString() });
+        this.socket?.close();
+      });
     };
     this.socket.onmessage = event => this.handleMessage(event.data);
     this.socket.onerror = () => this.emit({ type: "error", message: "后端连接出错，已保留本次界面状态。", at: new Date().toISOString() });
-    this.socket.onclose = () => this.emit({ type: "connection", status: "offline", at: new Date().toISOString() });
+    this.socket.onclose = () => {
+      if (this.finishTimer) clearTimeout(this.finishTimer);
+      this.emit({ type: "connection", status: "offline", at: new Date().toISOString() });
+      this.emit({ type: "session", state: "stopped", sessionId: this.sessionId, at: new Date().toISOString() });
+    };
   }
 
   async stop() {
     this.emit({ type: "session", state: "finishing", sessionId: this.sessionId, at: new Date().toISOString() });
+    await this.capture?.stop();
+    this.capture = undefined;
     if (this.socket?.readyState === WebSocket.OPEN) {
       this.socket.send(JSON.stringify({ type: "client.finish" }));
-      setTimeout(() => this.socket?.close(), 2500);
+      this.finishTimer = setTimeout(() => this.socket?.close(), 12_500);
+    } else {
+      this.emit({ type: "session", state: "stopped", sessionId: this.sessionId, at: new Date().toISOString() });
     }
-    this.emit({ type: "session", state: "stopped", sessionId: this.sessionId, at: new Date().toISOString() });
+  }
+
+  private async startAudio() {
+    this.capture = createAudioCapture({
+      onChunk: chunk => {
+        if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(chunk);
+      },
+      onStatus: status =>
+        this.emit({
+          type: "audio",
+          status: status.status,
+          detail: status.detail,
+          at: new Date().toISOString()
+        })
+    });
+    await this.capture.start();
+    this.emit({ type: "session", state: "listening", sessionId: this.sessionId, at: new Date().toISOString() });
   }
 
   private async handleMessage(data: unknown) {

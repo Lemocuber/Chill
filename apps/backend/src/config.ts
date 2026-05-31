@@ -19,13 +19,17 @@ export const appConfig = {
   port: number(process.env.PORT, 3000),
   dataDir: path.resolve(process.cwd(), process.env.CHILL_DATA_DIR || "./.data"),
   mockAsr: bool(process.env.CHILL_MOCK_ASR, !process.env.DASHSCOPE_API_KEY),
+  mockDecision: bool(process.env.CHILL_MOCK_DECISION, !process.env.DEEPSEEK_API_KEY),
   alertCooldownMs: number(process.env.CHILL_ALERT_COOLDOWN_MS, defaultCooldownMs),
   qwen: {
     apiKey: process.env.DASHSCOPE_API_KEY || "",
-    model: process.env.ALIYUN_ASR_MODEL || "qwen3-asr-flash-realtime-2026-02-10",
-    baseUrl: process.env.ALIYUN_REALTIME_WS_BASE || "wss://dashscope.aliyuncs.com/api-ws/v1/realtime",
-    sampleRate: number(process.env.ALIYUN_ASR_SAMPLE_RATE, 16_000),
-    audioFormat: process.env.ALIYUN_ASR_AUDIO_FORMAT || "pcm"
+    model: process.env.DASHSCOPE_ASR_MODEL || process.env.ALIYUN_ASR_MODEL || "qwen3-asr-flash-realtime-2026-02-10",
+    baseUrl:
+      process.env.DASHSCOPE_REALTIME_WS_BASE ||
+      process.env.ALIYUN_REALTIME_WS_BASE ||
+      "wss://dashscope.aliyuncs.com/api-ws/v1/realtime",
+    sampleRate: number(process.env.DASHSCOPE_ASR_SAMPLE_RATE || process.env.ALIYUN_ASR_SAMPLE_RATE, 16_000),
+    audioFormat: process.env.DASHSCOPE_ASR_AUDIO_FORMAT || process.env.ALIYUN_ASR_AUDIO_FORMAT || "pcm"
   },
   deepseek: {
     apiKey: process.env.DEEPSEEK_API_KEY || "",

@@ -20,3 +20,8 @@ export const appendJsonl = async (sessionId: string, file: string, value: unknow
   await ensureSession(sessionId);
   await appendFile(sessionPath(sessionId, file), `${JSON.stringify(value)}\n`);
 };
+
+export const appendBinary = async (sessionId: string, file: string, value: Buffer) => {
+  await ensureSession(sessionId);
+  await appendFile(sessionPath(sessionId, file), value);
+};

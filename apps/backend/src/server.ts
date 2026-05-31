@@ -31,7 +31,7 @@ const health = (): BackendHealth => ({
     sampleRate: appConfig.qwen.sampleRate
   },
   deepseek: {
-    enabled: Boolean(appConfig.deepseek.apiKey),
+    enabled: Boolean(appConfig.deepseek.apiKey) && !appConfig.mockDecision,
     model: appConfig.deepseek.model
   },
   debug: {
