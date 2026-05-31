@@ -2,6 +2,56 @@ import { WebSocket } from "ws";
 import { appConfig } from "./config.js";
 
 export type NormalizedAsrEvent = Record<string, unknown> & { type: string };
+export type QwenLifecycleSnapshot = {
+  finishRequested: boolean;
+  sessionFinished: boolean;
+  providerErrorSeen: boolean;
+  activitySeen: boolean;
+  finalTranscriptSeen: boolean;
+};
+
+const cleanCloseCodes = new Set([1000, 1001, 1005]);
+
+export const qwenFinishEvent = () => ({
+  event_id: `finish_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`,
+  type: "session.finish"
+});
+
+export const qwenCloseDecision = (state: QwenLifecycleSnapshot, code?: number) => {
+  if (state.sessionFinished) return { sendError: false, closeCode: 1000, reason: "session.finished" };
+  if (state.providerErrorSeen) return { sendError: false, closeCode: 1011, reason: "provider_error_reported" };
+  if (state.finishRequested && (state.finalTranscriptSeen || !state.activitySeen || cleanCloseCodes.has(code || 1005))) {
+    return { sendError: false, closeCode: 1000, reason: state.finalTranscriptSeen ? "finished_after_final_transcript" : "finished_without_speech" };
+  }
+  if (state.finishRequested) {
+    return {
+      sendError: true,
+      closeCode: 1011,
+      reason: "closed_before_final_transcript",
+      message: "Qwen closed before a final transcript arrived after stop."
+    };
+  }
+  return {
+    sendError: true,
+    closeCode: 1011,
+    reason: "unexpected_provider_close",
+    message: "Qwen realtime ASR connection closed unexpectedly."
+  };
+};
+
+export const qwenFinishTimeoutDecision = (state: QwenLifecycleSnapshot) => {
+  if (state.sessionFinished) return { sendError: false, closeCode: 1000, reason: "session.finished" };
+  if (state.providerErrorSeen) return { sendError: false, closeCode: 1011, reason: "provider_error_reported" };
+  if (state.finalTranscriptSeen || !state.activitySeen) {
+    return { sendError: false, closeCode: 1000, reason: state.finalTranscriptSeen ? "timeout_after_final_transcript" : "timeout_without_speech" };
+  }
+  return {
+    sendError: true,
+    closeCode: 1011,
+    reason: "timeout_before_final_transcript",
+    message: "Timed out waiting for Qwen final transcript after stop."
+  };
+};
 
 export const qwenSessionUpdate = () => ({
   event_id: `session_update_${Date.now()}`,
@@ -32,10 +82,12 @@ export const toQwenAudioAppend = (data: Buffer) => ({
 export const normalizeAsrEvent = (event: unknown): NormalizedAsrEvent => {
   const raw = typeof event === "object" && event ? (event as Record<string, unknown>) : {};
   const error = typeof raw.error === "object" && raw.error ? (raw.error as Record<string, unknown>) : null;
-  if (raw.type === "error" || error) {
+  const transcriptionFailed = raw.type === "conversation.item.input_audio_transcription.failed";
+  if (raw.type === "error" || error || transcriptionFailed) {
     return {
       type: "error",
       provider: "qwen",
+      providerEventType: raw.type,
       providerEventId: raw.event_id,
       message: String(raw.message || error?.message || "Qwen realtime ASR error"),
       at: new Date().toISOString()

@@ -3,7 +3,15 @@ import { WebSocket, WebSocketServer, type RawData } from "ws";
 import type { ChillEmotion, TranscriptEvent } from "@chill/shared";
 import { appConfig } from "./config.js";
 import { appendBinary, appendJsonl, ensureSession } from "./storage.js";
-import { connectQwen, normalizeAsrEvent, qwenSessionUpdate, toQwenAudioAppend } from "./qwenProxy.js";
+import {
+  connectQwen,
+  normalizeAsrEvent,
+  qwenCloseDecision,
+  qwenFinishEvent,
+  qwenFinishTimeoutDecision,
+  qwenSessionUpdate,
+  toQwenAudioAppend
+} from "./qwenProxy.js";
 
 const id = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
 const finishDrainMs = 12_000;
@@ -135,17 +143,54 @@ export const attachAsrServer = (server: Server) => {
     }
 
     let finishRequested = false;
+    let finishSent = false;
     let sessionFinished = false;
+    let sessionReady = false;
+    let providerErrorSeen = false;
+    let activitySeen = false;
+    let finalTranscriptSeen = false;
     let audioSequence = 0;
     const pendingAudio: Buffer[] = [];
     let finishTimer: NodeJS.Timeout | undefined;
     const upstream = connectQwen();
+    const lifecycleState = () => ({ finishRequested, sessionFinished, providerErrorSeen, activitySeen, finalTranscriptSeen });
+    const logSession = (value: Record<string, unknown>) => appendJsonl(sessionId, "session-events.jsonl", { ...value, at: now() }).catch(console.error);
+    const logAsr = (value: unknown) => appendJsonl(sessionId, "asr-events.jsonl", value).catch(console.error);
+    const sendFinish = () => {
+      if (finishSent || upstream.readyState !== WebSocket.OPEN) return;
+      finishSent = true;
+      const finish = qwenFinishEvent();
+      upstream.send(JSON.stringify(finish));
+      logSession({ type: "qwen.sent", eventType: finish.type, providerEventId: finish.event_id });
+      finishTimer = setTimeout(() => {
+        const outcome = qwenFinishTimeoutDecision(lifecycleState());
+        logSession({ type: "qwen.finish_timeout", reason: outcome.reason });
+        if (outcome.sendError) send(client, { type: "error", message: outcome.message, at: now() });
+        send(client, {
+          type: "session",
+          state: outcome.sendError ? "error" : "stopped",
+          sessionId,
+          detail: outcome.reason,
+          at: now()
+        });
+        upstream.close();
+        client.close(outcome.closeCode, outcome.reason);
+      }, finishDrainMs);
+    };
+    const flushPendingAudio = () => {
+      if (!sessionReady || upstream.readyState !== WebSocket.OPEN) return;
+      const queued = pendingAudio.splice(0);
+      queued.forEach(chunk => upstream.send(JSON.stringify(toQwenAudioAppend(chunk))));
+      if (queued.length) logSession({ type: "qwen.audio_flushed", chunks: queued.length });
+      if (finishRequested) sendFinish();
+    };
     send(client, { type: "connection", status: "connecting", sessionId, detail: "Connecting Qwen realtime ASR", at: now() });
     upstream.on("open", () => {
-      upstream.send(JSON.stringify(qwenSessionUpdate()));
-      pendingAudio.splice(0).forEach(chunk => upstream.send(JSON.stringify(toQwenAudioAppend(chunk))));
+      const update = qwenSessionUpdate();
+      upstream.send(JSON.stringify(update));
       send(client, { type: "connection", status: "connected", sessionId, detail: "Qwen realtime ASR connected", at: now() });
-      appendJsonl(sessionId, "session-events.jsonl", { type: "qwen.open", model: appConfig.qwen.model, at: now() }).catch(console.error);
+      logSession({ type: "qwen.open", model: appConfig.qwen.model });
+      logSession({ type: "qwen.sent", eventType: update.type, providerEventId: update.event_id });
     });
     upstream.on("message", raw => {
       let parsed: unknown;
@@ -156,10 +201,27 @@ export const attachAsrServer = (server: Server) => {
         return;
       }
       const event = normalizeAsrEvent(parsed);
+      if (event.type === "error") providerErrorSeen = true;
+      if (event.type === "session.updated") sessionReady = true;
+      if (event.type === "input_audio_buffer.speech_started" || event.type === "conversation.item.input_audio_transcription.text") activitySeen = true;
+      if (event.type === "conversation.item.input_audio_transcription.completed") {
+        activitySeen = true;
+        finalTranscriptSeen = true;
+      }
       const transcript = normalizeTranscript(event, sessionId);
       const payload = transcript || event;
       send(client, payload);
-      appendJsonl(sessionId, "asr-events.jsonl", payload).catch(console.error);
+      logAsr(payload);
+      logSession({
+        type: "qwen.event",
+        eventType: event.type,
+        providerEventId: event.providerEventId || event.event_id,
+        emotion: event.emotion,
+        transcriptChars: typeof event.transcript === "string" ? event.transcript.length : undefined,
+        textChars: typeof event.text === "string" ? event.text.length : undefined,
+        stashChars: typeof event.stash === "string" ? event.stash.length : undefined
+      });
+      flushPendingAudio();
       if (event.type === "session.finished") {
         sessionFinished = true;
         if (finishTimer) clearTimeout(finishTimer);
@@ -168,48 +230,62 @@ export const attachAsrServer = (server: Server) => {
       }
     });
     upstream.on("error", error => {
+      providerErrorSeen = true;
       const payload = { type: "error", message: `Qwen realtime ASR failed: ${error.message}`, at: now() };
       send(client, payload);
-      appendJsonl(sessionId, "asr-events.jsonl", payload).catch(console.error);
+      logAsr(payload);
+      logSession({ type: "qwen.error", message: error.message });
     });
     upstream.on("close", (code, reason) => {
-      appendJsonl(sessionId, "session-events.jsonl", {
+      const outcome = qwenCloseDecision(lifecycleState(), code);
+      logSession({
         type: "qwen.close",
         code,
         reason: reason.toString(),
+        outcome: outcome.reason,
+        finishRequested,
+        finishSent,
         sessionFinished,
-        at: now()
-      }).catch(console.error);
-      if (!sessionFinished) send(client, { type: "error", message: "Qwen connection closed before session.finished.", at: now() });
+        providerErrorSeen,
+        activitySeen,
+        finalTranscriptSeen
+      });
+      if (finishTimer) clearTimeout(finishTimer);
+      if (outcome.sendError) send(client, { type: "error", message: outcome.message, at: now() });
+      if (finishRequested || outcome.sendError || providerErrorSeen) {
+        send(client, {
+          type: "session",
+          state: outcome.sendError ? "error" : "stopped",
+          sessionId,
+          detail: outcome.reason,
+          at: now()
+        });
+        client.close(outcome.closeCode, outcome.reason);
+      }
     });
 
     client.on("message", (data, isBinary) => {
       if (isBinary) {
         const chunk = toBuffer(data);
-        storeAudioChunk(sessionId, chunk, ++audioSequence, upstream.readyState === WebSocket.OPEN).catch(console.error);
-        if (upstream.readyState === WebSocket.OPEN) upstream.send(JSON.stringify(toQwenAudioAppend(chunk)));
-        else if (upstream.readyState === WebSocket.CONNECTING && pendingAudio.length < 20) pendingAudio.push(chunk);
+        const forwarded = upstream.readyState === WebSocket.OPEN && sessionReady && !finishRequested;
+        storeAudioChunk(sessionId, chunk, ++audioSequence, forwarded).catch(console.error);
+        if (forwarded) upstream.send(JSON.stringify(toQwenAudioAppend(chunk)));
+        else if (!finishSent && pendingAudio.length < 50 && (upstream.readyState === WebSocket.CONNECTING || upstream.readyState === WebSocket.OPEN)) pendingAudio.push(chunk);
         return;
       }
       const event = parseClientEvent(data);
-      if (event.type === "client.finish" && !finishRequested && upstream.readyState === WebSocket.OPEN) {
+      if (event.type === "client.finish" && !finishRequested) {
         finishRequested = true;
-        upstream.send(JSON.stringify({ event_id: id("finish"), type: "session.finish" }));
-        finishTimer = setTimeout(() => {
-          if (!sessionFinished) {
-            send(client, { type: "error", message: "Timed out waiting for Qwen final session events.", at: now() });
-            upstream.close();
-            client.close(1011, "Provider finish timeout");
-          }
-        }, finishDrainMs);
+        logSession({ type: "client.finish", pendingAudio: pendingAudio.length, sessionReady });
+        flushPendingAudio();
+        if (sessionReady) sendFinish();
       }
     });
     client.on("close", () => {
-      if (!sessionFinished && !finishRequested && upstream.readyState === WebSocket.OPEN) {
-        upstream.send(JSON.stringify({ event_id: id("finish"), type: "session.finish" }));
-      }
+      if (!sessionFinished && !finishRequested) finishRequested = true;
+      if (!sessionFinished) sendFinish();
       if (finishTimer) clearTimeout(finishTimer);
-      setTimeout(() => upstream.close(), sessionFinished ? 0 : 2500);
+      setTimeout(() => upstream.close(), sessionFinished || providerErrorSeen ? 0 : 2500);
     });
   });
 };
