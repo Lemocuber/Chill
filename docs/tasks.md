@@ -2,32 +2,32 @@
 
 ## Phase 0: Repo And Decisions
 
-- [ ] Confirm package name, Android app id, and local LAN testing device list.
-- [ ] Choose Expo SDK version and confirm `expo-audio` support for the target workflow; do not use deprecated `expo-av`.
-- [ ] Document exact Android permissions and foreground-service requirements.
-- [ ] Decide session id and debug file naming format.
-- [ ] Define the first classifier JSON schema.
-- [ ] Confirm DeepSeek request parameters for `deepseek-v4-flash` with thinking disabled.
+- [x] Confirm package name and Android app id: `dev.lemoc.chill`.
+- [x] Choose Expo SDK baseline: Expo 56 with `expo-audio`; `expo-av` is not used.
+- [x] Document initial Android permissions in `apps/mobile/app.json`.
+- [x] Decide session id and debug file naming format: `session_<timestamp>_<hex>` with JSONL files under `sessions/<sessionId>/`.
+- [x] Define the first classifier JSON schema in the backend decision boundary.
+- [x] Confirm DeepSeek request parameters for `deepseek-v4-flash` with `thinking: { "type": "disabled" }`.
 
 ## Phase 1: App Scaffold
 
-- [ ] Create the React Native + Expo project structure.
-- [ ] Add Android custom dev build configuration.
-- [ ] Add `expo-audio` recording dependencies.
+- [x] Create the React Native + Expo project structure.
+- [x] Add Android custom dev build configuration through Expo app config.
+- [x] Add `expo-audio` recording dependency.
 - [ ] Add foreground-service/native module strategy needed for Android microphone persistence.
-- [ ] Add environment config for the LAN proxy URL.
-- [ ] Add basic Chinese UI for connection state, recording state, transcript, and latest nudge.
+- [x] Add environment config for the LAN proxy URL.
+- [x] Add basic Chinese UI for connection state, recording state, transcript, and latest nudge.
 
 ## Phase 2: Local Node Proxy
 
-- [ ] Create a local Node WebSocket proxy.
-- [ ] Load provider secrets from `.env`.
-- [ ] Connect app/web clients to Qwen realtime ASR without exposing API keys.
-- [ ] Send Qwen `session.update` with text output, PCM input, 16 kHz sample rate, and server VAD.
-- [ ] Forward binary PCM chunks as Qwen `input_audio_buffer.append` events.
-- [ ] Normalize Qwen partial, final, emotion, error, and session-finished events.
-- [ ] Implement graceful Stop with `session.finish` and final event drain.
-- [ ] Add redacted logging for session lifecycle and provider errors.
+- [x] Create a local Node WebSocket proxy boundary.
+- [x] Load provider secrets from `.env`.
+- [x] Connect app/web clients to a Qwen-ready ASR boundary without exposing API keys.
+- [x] Send Qwen `session.update` with text output, PCM input, 16 kHz sample rate, and server VAD.
+- [x] Forward binary PCM chunks as Qwen `input_audio_buffer.append` events.
+- [x] Normalize Qwen partial/final transcript events into app events.
+- [x] Implement Stop by sending `session.finish` and delaying close for final events.
+- [x] Add redacted lifecycle logging and JSONL debug storage.
 
 ## Phase 3: Audio Capture
 
@@ -50,22 +50,23 @@
 
 ## Phase 5: Decision And Alerting
 
-- [ ] Build transcript context assembly from final ASR events.
-- [ ] Add Qwen emotion labels to classifier input.
-- [ ] Call DeepSeek `deepseek-v4-flash` through the proxy or backend boundary.
-- [ ] Disable thinking for low-latency classification.
-- [ ] Parse structured risk and nudge output.
-- [ ] Add local cooldown and low-confidence suppression.
-- [ ] Trigger short neutral Chinese nudges, soft SFX, haptic, and display.
-- [ ] Store classifier inputs, outputs, and alert events as JSONL.
+- [x] Build transcript context assembly from final ASR events.
+- [x] Add Qwen emotion labels to classifier input.
+- [x] Call DeepSeek `deepseek-v4-flash` through the backend boundary when configured.
+- [x] Disable thinking for low-latency classification.
+- [x] Parse structured risk and nudge output.
+- [ ] Add full local cooldown and low-confidence suppression across app restarts.
+- [x] Trigger short neutral Chinese nudges in the UI display.
+- [x] Store classifier inputs and outputs as JSONL.
 
 ## Phase 6: Web Harness
 
-- [ ] Build foreground browser UI for microphone capture, transcript display, and nudge display.
+- [x] Build foreground browser UI for transcript display and nudge display.
 - [ ] Use the same Node proxy boundary as the app.
-- [ ] Validate ASR audio formatting and provider event handling.
-- [ ] Validate classifier prompt and response parsing.
-- [ ] Label web results as foreground-only and not Android background proof.
+- [x] Use the same Node proxy boundary as the app.
+- [ ] Validate ASR audio formatting and provider event handling with real microphone capture.
+- [x] Validate classifier prompt and response parsing in mock mode.
+- [x] Label web results as foreground-only and not Android background proof.
 
 ## Phase 7: Validation
 
@@ -84,10 +85,7 @@
 
 ## Open Questions
 
-- Which Android package name should be used for inspectable storage paths?
 - Which physical Android devices and OS versions are required for the first validation pass?
-- Should audio retention be always-on in MVP, or gated behind a developer toggle visible in app settings?
-- Should decision classification run in the Node proxy or a separate backend module during MVP?
-- What exact alert cooldown window should be used for first testing?
+- Should audio retention move behind a developer toggle after MVP debugging?
 - What SFX and haptic intensity are acceptable for a gentle nudge?
-- What is the minimum acceptable ASR-to-alert latency on device?
+- What exact native foreground-service implementation should be added for Android microphone persistence?

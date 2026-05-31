@@ -1,0 +1,32 @@
+import { WebSocket } from "ws";
+import { appConfig } from "./config.js";
+
+export type NormalizedAsrEvent = Record<string, unknown> & { type: string };
+
+export const qwenSessionUpdate = () => ({
+  event_id: `session_update_${Date.now()}`,
+  type: "session.update",
+  session: {
+    modalities: ["text"],
+    input_audio_format: appConfig.qwen.audioFormat,
+    sample_rate: appConfig.qwen.sampleRate,
+    input_audio_transcription: { language: "zh" },
+    turn_detection: { type: "server_vad", threshold: 0.0, silence_duration_ms: 400 }
+  }
+});
+
+export const connectQwen = () =>
+  new WebSocket(`${appConfig.qwen.baseUrl}?model=${encodeURIComponent(appConfig.qwen.model)}`, {
+    headers: {
+      Authorization: `Bearer ${appConfig.qwen.apiKey}`,
+      "OpenAI-Beta": "realtime=v1"
+    }
+  });
+
+export const toQwenAudioAppend = (data: Buffer) => ({
+  event_id: `audio_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`,
+  type: "input_audio_buffer.append",
+  audio: data.toString("base64")
+});
+
+export const normalizeAsrEvent = (event: NormalizedAsrEvent) => event;

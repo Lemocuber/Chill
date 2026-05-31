@@ -1,0 +1,81 @@
+import type { ChillEmotion, DecisionResult, PipelineEvent, TranscriptEvent } from "@chill/shared";
+import { defaultCooldownMs, gentleNudges } from "@chill/shared";
+import type { ChillPipeline, PipelineListener } from "./types";
+
+const id = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
+
+export class MockChillPipeline implements ChillPipeline {
+  private listeners = new Set<PipelineListener>();
+  private timers: ReturnType<typeof setTimeout>[] = [];
+  private sessionId = id("session");
+  private startedAt = new Date().toISOString();
+
+  subscribe(listener: PipelineListener) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  async start() {
+    this.sessionId = id("session");
+    this.startedAt = new Date().toISOString();
+    this.emit({ type: "connection", status: "mock", detail: "本机模拟事件", at: new Date().toISOString() });
+    this.emit({ type: "session", state: "listening", sessionId: this.sessionId, at: new Date().toISOString() });
+    [
+      { text: "我们先把题目读一遍。", emotion: "neutral", delay: 700 },
+      { text: "你可以慢慢说，我在听。", emotion: "happy", delay: 2300 },
+      { text: "我刚才有点急，先停一下。", emotion: "angry", delay: 4100 }
+    ].forEach(item => this.queueTranscript(item.text, item.emotion as ChillEmotion, item.delay));
+  }
+
+  async stop() {
+    this.timers.forEach(clearTimeout);
+    this.timers = [];
+    this.emit({ type: "session", state: "stopped", sessionId: this.sessionId, at: new Date().toISOString() });
+  }
+
+  private queueTranscript(text: string, emotion: ChillEmotion, delay: number) {
+    this.timers.push(setTimeout(() => {
+      const partial = this.transcript("transcript.partial", text.slice(0, Math.ceil(text.length / 2)), emotion);
+      this.emit(partial);
+      this.emit({ type: "emotion", sessionId: this.sessionId, emotion, at: new Date().toISOString() });
+      this.timers.push(setTimeout(() => {
+        const final = this.transcript("transcript.final", text, emotion);
+        this.emit(final);
+        if (emotion === "angry") this.emitDecision(text);
+      }, 420));
+    }, delay));
+  }
+
+  private transcript(type: TranscriptEvent["type"], text: string, emotion: ChillEmotion): TranscriptEvent {
+    return { id: id(type), type, sessionId: this.sessionId, text, emotion, at: new Date().toISOString() };
+  }
+
+  private emitDecision(text: string) {
+    const decision: DecisionResult = {
+      id: id("decision"),
+      sessionId: this.sessionId,
+      risk: "medium",
+      reasonCode: "mock_mode",
+      nudge: gentleNudges[0],
+      confidence: 0.72,
+      cooldownMs: defaultCooldownMs,
+      provider: "mock",
+      latencyMs: 240,
+      at: new Date().toISOString()
+    };
+    this.emit({ type: "decision", decision });
+    this.emit({
+      id: id("alert"),
+      type: "alert",
+      sessionId: this.sessionId,
+      nudge: decision.nudge || "语气放轻一点。",
+      reasonCode: decision.reasonCode,
+      risk: decision.risk,
+      at: new Date().toISOString()
+    });
+  }
+
+  private emit(event: PipelineEvent) {
+    this.listeners.forEach(listener => listener(event));
+  }
+}
