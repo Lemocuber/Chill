@@ -31,6 +31,14 @@ npm run dev:mobile
 ```
 
 For Android device testing, set `EXPO_PUBLIC_BACKEND_URL` in `.env` to your computer's LAN URL, for example `http://192.168.1.10:3000`.
+Also set the backend host to listen on the LAN:
+
+```sh
+HOST=0.0.0.0
+EXPO_PUBLIC_BACKEND_URL=http://<computer-lan-ip>:3000
+```
+
+The default `HOST=127.0.0.1` is intentionally loopback-only for local desktop development. `HOST=0.0.0.0` exposes the dev backend to devices on reachable networks, so use it only on trusted LANs and keep provider keys in your local `.env`.
 
 Useful scripts:
 
@@ -41,6 +49,7 @@ Useful scripts:
 - `npm run verify`: typecheck plus lint scripts.
 
 Provider keys stay server-side in `.env`. Without `DASHSCOPE_API_KEY`, the backend uses mock ASR. Without `DEEPSEEK_API_KEY`, the decision endpoint uses deterministic mock classification.
+Decision cooldown is enforced by the backend with `CHILL_ALERT_COOLDOWN_MS` defaulting to `45000`, and emitted or suppressed nudges are written to each session's `alerts.jsonl`.
 
 ## Docs
 

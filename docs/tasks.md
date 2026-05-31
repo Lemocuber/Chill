@@ -15,7 +15,7 @@
 - [x] Add Android custom dev build configuration through Expo app config.
 - [x] Add `expo-audio` recording dependency.
 - [ ] Add foreground-service/native module strategy needed for Android microphone persistence.
-- [x] Add environment config for the LAN proxy URL.
+- [x] Add environment config and docs for LAN proxy URL testing with Android phones.
 - [x] Add basic Chinese UI for connection state, recording state, transcript, and latest nudge.
 
 ## Phase 2: Local Node Proxy
@@ -55,7 +55,9 @@
 - [x] Call DeepSeek `deepseek-v4-flash` through the backend boundary when configured.
 - [x] Disable thinking for low-latency classification.
 - [x] Parse structured risk and nudge output.
-- [ ] Add full local cooldown and low-confidence suppression across app restarts.
+- [x] Enforce backend alert cooldown for repeated non-none decisions.
+- [x] Store emitted and suppressed alert/nudge events as session JSONL.
+- [ ] Add full low-confidence suppression and cooldown persistence across backend restarts.
 - [x] Trigger short neutral Chinese nudges in the UI display.
 - [x] Store classifier inputs and outputs as JSONL.
 
@@ -70,7 +72,7 @@
 
 ## Phase 7: Validation
 
-- [ ] Validate local LAN connectivity from Android device to Node proxy.
+- [ ] Validate local LAN connectivity from Android device to Node proxy with `HOST=0.0.0.0` and `EXPO_PUBLIC_BACKEND_URL=http://<computer-lan-ip>:3000`.
 - [ ] Validate Qwen ASR partial and final transcript handling with Mandarin speech.
 - [ ] Validate Qwen emotion capture and storage.
 - [ ] Validate Stop drains final ASR events before socket close.
@@ -82,6 +84,11 @@
 - [ ] Validate alert cooldown prevents repeated nudges.
 - [ ] Validate no provider key appears in app bundle, browser source, logs, or debug files.
 - [ ] Record device model, Android version, Expo build type, and observed failures for each run.
+
+## Current Android Status
+
+- LAN-ready mock/backend testing is unblocked when the backend binds to `0.0.0.0` and the mobile app points at the computer LAN IP.
+- Android native microphone streaming, foreground service persistence, PCM chunking, screen-off behavior, and debug audio files under app storage remain deferred validation work.
 
 ## Open Questions
 

@@ -3,8 +3,69 @@ import { appConfig } from "./config.js";
 import { appendJsonl } from "./storage.js";
 
 const safeNudges = ["先停一下，换个说法。", "语气放轻一点。", "先听孩子说完。", "慢一点，留个空白。"];
+const lastAlertBySession = new Map<string, number>();
 
 const id = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
+const stableNudge = (text: string) =>
+  safeNudges[[...text].reduce((sum, char) => sum + char.codePointAt(0)!, 0) % safeNudges.length];
+
+type StoredAlertEvent = {
+  id: string;
+  type: "alert";
+  status: "emitted" | "suppressed";
+  sessionId: string;
+  decisionId: string;
+  risk: DecisionResult["risk"];
+  reasonCode: DecisionResult["reasonCode"];
+  nudge: string | null;
+  cooldownMs: number;
+  lastAlertAt?: string;
+  suppressedReason?: "cooldown";
+  at: string;
+};
+
+const toMs = (value?: string) => {
+  const parsed = value ? Date.parse(value) : NaN;
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const lastAlertAt = (input: DecisionInput) => Math.max(lastAlertBySession.get(input.sessionId) || 0, toMs(input.lastAlertAt));
+
+const alertEvent = (
+  input: DecisionInput,
+  decision: DecisionResult,
+  status: StoredAlertEvent["status"],
+  atMs: number,
+  lastAtMs?: number
+): StoredAlertEvent => ({
+  id: id("alert"),
+  type: "alert",
+  status,
+  sessionId: input.sessionId,
+  decisionId: decision.id,
+  risk: decision.risk,
+  reasonCode: decision.reasonCode,
+  nudge: decision.nudge,
+  cooldownMs: appConfig.alertCooldownMs,
+  lastAlertAt: lastAtMs ? new Date(lastAtMs).toISOString() : undefined,
+  suppressedReason: status === "suppressed" ? "cooldown" : undefined,
+  at: new Date(atMs).toISOString()
+});
+
+const applyAlertPolicy = async (input: DecisionInput, decision: DecisionResult): Promise<DecisionResult> => {
+  if (!decision.nudge || decision.risk === "none") return decision;
+
+  const now = toMs(decision.at) || Date.now();
+  const previous = lastAlertAt(input);
+  if (previous && now - previous < appConfig.alertCooldownMs) {
+    await appendJsonl(input.sessionId, "alerts.jsonl", alertEvent(input, decision, "suppressed", now, previous));
+    return { ...decision, reasonCode: "cooldown", nudge: null, cooldownMs: appConfig.alertCooldownMs };
+  }
+
+  lastAlertBySession.set(input.sessionId, now);
+  await appendJsonl(input.sessionId, "alerts.jsonl", alertEvent(input, decision, "emitted", now));
+  return { ...decision, cooldownMs: appConfig.alertCooldownMs };
+};
 
 const mockDecision = (input: DecisionInput, startedAt: number): DecisionResult => {
   const text = input.transcript;
@@ -14,7 +75,7 @@ const mockDecision = (input: DecisionInput, startedAt: number): DecisionResult =
     sessionId: input.sessionId,
     risk: risky ? "medium" : "none",
     reasonCode: risky ? "mock_mode" : "none",
-    nudge: risky ? safeNudges[Math.floor(Math.random() * safeNudges.length)] : null,
+    nudge: risky ? stableNudge(text) : null,
     confidence: risky ? 0.72 : 0.28,
     cooldownMs: appConfig.alertCooldownMs,
     provider: "mock",
@@ -37,7 +98,7 @@ const normalizeDecision = (input: DecisionInput, raw: unknown, startedAt: number
       : "none",
     nudge,
     confidence: Math.max(0, Math.min(1, Number(parsed.confidence) || 0)),
-    cooldownMs: Math.max(10_000, Number(parsed.cooldownMs) || appConfig.alertCooldownMs),
+    cooldownMs: appConfig.alertCooldownMs,
     provider: "deepseek",
     latencyMs: Date.now() - startedAt,
     at: new Date().toISOString()
@@ -49,7 +110,7 @@ export const decide = async (input: DecisionInput): Promise<DecisionResult> => {
   await appendJsonl(input.sessionId, "decision-inputs.jsonl", { ...input, at: new Date().toISOString() });
 
   if (!appConfig.deepseek.apiKey) {
-    const result = mockDecision(input, startedAt);
+    const result = await applyAlertPolicy(input, mockDecision(input, startedAt));
     await appendJsonl(input.sessionId, "decisions.jsonl", result);
     return result;
   }
@@ -90,7 +151,7 @@ export const decide = async (input: DecisionInput): Promise<DecisionResult> => {
 
   const json = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
   const content = json.choices?.[0]?.message?.content || "{}";
-  const result = normalizeDecision(input, JSON.parse(content), startedAt);
+  const result = await applyAlertPolicy(input, normalizeDecision(input, JSON.parse(content), startedAt));
   await appendJsonl(input.sessionId, "decisions.jsonl", result);
   return result;
 };
