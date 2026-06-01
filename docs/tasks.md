@@ -1,5 +1,46 @@
 # Implementation Tasks
 
+## Current Progress Snapshot
+
+Last updated: 2026-06-02.
+
+We are currently in a **web-first real-provider tuning loop**. The local backend and Expo web app can run against real Qwen ASR and DeepSeek credentials. Recent work has focused on making the LLM decision boundary smaller and more inspectable, then tuning when it is called.
+
+What is working now:
+
+- Web microphone capture streams PCM16 mono 16 kHz chunks to the local backend.
+- Backend proxies audio to Qwen realtime ASR when provider credentials are configured.
+- Qwen partial/final transcripts and emotion labels are stored in session JSONL artifacts.
+- DeepSeek is called only for non-empty final utterances whose Qwen emotion is negative: `sad`, `angry`, `fearful`, `disgusted`.
+- DeepSeek receives `{ latest, context }`, where `context` is prior utterances only, concatenated and capped by weighted length.
+- DeepSeek output schema is now only `{ alert, level, message }`.
+- Fullscreen alerts are shown when the LLM returns `alert: true`.
+- Raw sanitized DeepSeek request/response artifacts are logged for inspection.
+- Stop/resume has client-side settlement protection so the monitor should not remain stuck in `收尾中`.
+
+Current product direction:
+
+- The monitor should feel like an app screen, not a debug console.
+- Main monitor shows listening state, the quiet transcript flow, and fullscreen alerts.
+- Provider/debug status belongs in Settings.
+- Calendar must remain visually recognizable as a calendar.
+- LLM should judge the latest utterance primarily; context is only for ambiguity and should not make harmless follow-up text alert by itself.
+
+Immediate next work:
+
+- Retest the latest prompt/context gate with real web speech and inspect the newest `decision-requests.jsonl`, `decision-raw-responses.jsonl`, and `decisions.jsonl`.
+- Tune ASR-emotion gating if Qwen marks clearly harmful text as `neutral`.
+- Continue small, targeted monitor/calendar UI fixes based on actual web use; avoid broad redesigns without explicit direction.
+- After web behavior is acceptable, move to Android custom dev build validation for foreground-service recording.
+
+Not done yet:
+
+- Android physical-device recording validation.
+- Android foreground-service notification lifecycle.
+- Screen-off/background recording behavior.
+- Android external-storage debug artifact validation under `/sdcard/Android/data/<package>/files`.
+- SFX/haptic tuning.
+
 ## Phase 0: Repo And Decisions
 
 - [x] Confirm package name and Android app id: `dev.lemoc.chill`.
@@ -76,23 +117,24 @@
 - [x] Fit the main monitor into a single app-like screen on desktop web and mobile-sized web, with provider/debug details kept in Settings.
 - [x] Use the same Node proxy boundary as the app.
 - [x] Implement real web microphone capture to the same Node proxy boundary.
-- [ ] Validate ASR audio formatting and provider event handling with real Qwen credentials.
-- [x] Validate decision prompt and response parsing in mock mode.
+- [x] Validate ASR audio formatting and provider event handling with real Qwen credentials in web foreground testing.
+- [x] Validate decision prompt and response parsing in provider mode with DeepSeek logs.
 - [x] Label web results as foreground-only and not Android background proof.
 
 ## Phase 7: Validation
 
 - [ ] Validate local LAN connectivity from Android device to Node proxy with `HOST=0.0.0.0` and `EXPO_PUBLIC_BACKEND_URL=http://<computer-lan-ip>:3000`.
-- [ ] Validate Qwen ASR partial and final transcript handling with Mandarin speech.
-- [ ] Validate Qwen emotion capture and storage.
-- [ ] Validate Stop drains final ASR events before socket close.
-- [ ] Validate Stop settles to idle/stopped after backend final, close, timeout, and provider error, and that Resume/Start opens a fresh session.
+- [x] Validate Qwen ASR partial and final transcript handling with Mandarin speech in the web harness.
+- [x] Validate Qwen emotion capture and storage in backend session artifacts.
+- [x] Validate DeepSeek request/response debug artifacts contain transcript context and raw model content without API keys.
+- [x] Validate Stop has client-side timeout/settlement protection and Resume/Start opens a fresh session in code/tests.
+- [ ] Validate Stop drains final ASR events before socket close under repeated real-provider web sessions.
+- [ ] Validate Stop settles to idle/stopped after backend final, close, timeout, and provider error during manual provider testing.
 - [ ] Validate debug files are created under `/sdcard/Android/data/<package>/files`.
 - [ ] Validate app backgrounded with notification visible.
 - [ ] Validate screen off while recording.
 - [ ] Validate battery saver or OEM battery restrictions behavior.
 - [ ] Validate network interruption and proxy restart behavior.
-- [ ] Validate DeepSeek request/response debug artifacts contain transcript context and raw model content without API keys.
 - [ ] Validate no provider key appears in app bundle, browser source, logs, or debug files.
 - [ ] Record device model, Android version, Expo build type, and observed failures for each run.
 
@@ -111,3 +153,4 @@
 - Should audio retention move behind a developer toggle after MVP debugging?
 - What SFX and haptic intensity are acceptable for a gentle nudge?
 - What exact native foreground-service implementation should be added for Android microphone persistence?
+- Should neutral Qwen emotion ever be allowed to call the LLM when local keyword heuristics detect obvious abuse, or should the current emotion-only gate stay strict?
