@@ -8,7 +8,7 @@ export type ChillEmotion =
   | "surprised"
   | "unknown";
 
-export type RiskLevel = "none" | "low" | "medium" | "high";
+export type AlertLevel = "none" | "soft" | "urgent";
 
 export type SessionState = "idle" | "connecting" | "listening" | "finishing" | "stopped" | "error";
 
@@ -29,7 +29,6 @@ export type BackendHealth = {
     dataDir: string;
     retention: "always_on";
   };
-  alertCooldownMs: number;
   startedAt: string;
 };
 
@@ -48,25 +47,16 @@ export type DecisionInput = {
   transcript: string;
   recentTranscripts: string[];
   emotion: ChillEmotion;
-  lastAlertAt?: string;
   sessionStartedAt: string;
 };
 
 export type DecisionResult = {
   id: string;
   sessionId: string;
-  risk: RiskLevel;
-  reasonCode:
-    | "none"
-    | "raised_voice"
-    | "harsh_words"
-    | "interrupting"
-    | "pressure"
-    | "mock_mode"
-    | "cooldown";
-  nudge: string | null;
-  confidence: number;
-  cooldownMs: number;
+  alert: boolean;
+  level: AlertLevel;
+  message: string | null;
+  reason: string;
   provider: "mock" | "deepseek";
   latencyMs: number;
   at: string;
@@ -76,9 +66,9 @@ export type AlertEvent = {
   id: string;
   type: "alert";
   sessionId: string;
-  nudge: string;
-  reasonCode: DecisionResult["reasonCode"];
-  risk: RiskLevel;
+  message: string;
+  reason: string;
+  level: AlertLevel;
   at: string;
 };
 
@@ -113,5 +103,3 @@ export const gentleNudges = [
   "先听孩子说完。",
   "慢一点，留个空白。"
 ] as const;
-
-export const defaultCooldownMs = 45_000;

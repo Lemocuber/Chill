@@ -32,8 +32,8 @@ Chill is a Chinese-language mobile app that helps smooth tense family conversati
 5. Android foreground service shows a persistent recording notification.
 6. Audio is streamed as PCM16 mono 16 kHz chunks to the local proxy.
 7. ASR produces partial and final Chinese transcript events plus Qwen emotion labels.
-8. Decision logic classifies the transcript, emotion, and recent context.
-9. On risk, the app takes over the screen with a gentle full-screen nudge such as:
+8. Decision logic evaluates the transcript, emotion, and recent context with a minimal `alert`, `level`, `message`, `reason` contract.
+9. On alert, the app takes over the screen with a gentle full-screen nudge such as:
    - "先停一下，换个说法。"
    - "语气放轻一点。"
    - "先听孩子说完。"
@@ -49,7 +49,7 @@ Chill is a Chinese-language mobile app that helps smooth tense family conversati
   - Raw or chunked PCM audio.
   - ASR partial and final transcripts.
   - ASR emotion labels and provider event ids.
-  - Decision model inputs and outputs.
+  - Decision model inputs, sanitized DeepSeek request messages, raw DeepSeek response content/status/latency, and normalized outputs.
   - Alert events, displayed prompt text, SFX/haptic state, and timestamps.
   - Network/session lifecycle logs without secrets.
 - Never store API keys in app-readable debug files.
@@ -64,10 +64,12 @@ Chill is a Chinese-language mobile app that helps smooth tense family conversati
 - Alerts should be noticeable but gentle: soft sound, light haptic, and a full-screen acknowledgeable display.
 - Alert copy should be easy to read at a glance and should not require the user to stop the conversation to parse it.
 - The monitor screen is monitoring-first: one purposeful listening control/surface, clear live state, and quiet transcript flow.
+- Transcript text should append continuously inside a contained auto-scrolling region and must not be truncated with ellipses.
 - The monitor target is a single app-like screen on desktop web and mobile-sized web; page scroll should not be the primary listening experience.
 - Keep decorative and instructional copy minimal on the main screen; avoid explanatory paragraphs.
 - Do not expose alert throttling or repeat-suppression as timers, technical state, or cooldown-style indicators in the user-facing monitor or alert.
 - Detailed backend, provider, storage, and debug status belongs in Settings/Debug, not as an always-on field on the monitor.
+- Calendar history keeps the month grid as the primary one-screen view; selected-day detail is a second-level overlay/drawer/popover interaction, not a full card below the calendar.
 - Stop/resume must be reliable: Stop always leaves the monitor in idle/stopped after backend final, close, timeout, or error, and the next Start creates a fresh session.
 
 ## Risk Constraints

@@ -19,7 +19,6 @@ export class BackendChillPipeline implements ChillPipeline {
   private sessionId = id("session");
   private startedAt = new Date().toISOString();
   private finals: string[] = [];
-  private lastAlertAt?: string;
   private stopRequested = false;
   private settled = true;
 
@@ -147,7 +146,6 @@ export class BackendChillPipeline implements ChillPipeline {
       transcript: event.text,
       recentTranscripts: this.finals,
       emotion: event.emotion,
-      lastAlertAt: this.lastAlertAt,
       sessionStartedAt: this.startedAt
     };
     const response = await fetch(`${backendUrl}/decision`, {
@@ -158,16 +156,15 @@ export class BackendChillPipeline implements ChillPipeline {
     if (!response.ok) return;
     const decision = await response.json();
     this.emit({ type: "decision", decision });
-    if (decision.nudge && decision.risk !== "none") {
-      this.lastAlertAt = new Date().toISOString();
+    if (decision.alert && decision.message) {
       this.emit({
         id: id("alert"),
         type: "alert",
         sessionId: this.sessionId,
-        nudge: decision.nudge,
-        reasonCode: decision.reasonCode,
-        risk: decision.risk,
-        at: this.lastAlertAt
+        message: decision.message,
+        reason: decision.reason,
+        level: decision.level,
+        at: new Date().toISOString()
       });
     }
   }

@@ -6,7 +6,7 @@
 - [x] Choose Expo SDK baseline: Expo 56 with `expo-audio`; `expo-av` is not used.
 - [x] Document initial Android permissions in `apps/mobile/app.json`.
 - [x] Decide session id and debug file naming format: `session_<timestamp>_<hex>` with JSONL files under `sessions/<sessionId>/`.
-- [x] Define the first classifier JSON schema in the backend decision boundary.
+- [x] Define the simplified decision JSON schema in the backend decision boundary: `alert`, `level`, `message`, `reason`.
 - [x] Confirm DeepSeek request parameters for `deepseek-v4-flash` with `thinking: { "type": "disabled" }`.
 
 ## Phase 1: App Scaffold
@@ -54,26 +54,30 @@
 ## Phase 5: Decision And Alerting
 
 - [x] Build transcript context assembly from final ASR events.
-- [x] Add Qwen emotion labels to classifier input.
+- [x] Add Qwen emotion labels to decision input.
 - [x] Call DeepSeek `deepseek-v4-flash` through the backend boundary when configured.
 - [x] Disable thinking for low-latency classification.
-- [x] Parse structured risk and nudge output.
-- [x] Enforce backend repeat-alert suppression for repeated non-none decisions.
-- [x] Store emitted and suppressed alert/nudge events as session JSONL.
-- [ ] Add full low-confidence suppression and repeat-suppression persistence across backend restarts.
-- [x] Trigger short neutral Chinese nudges in the UI display.
+- [x] Parse structured `alert`, `level`, `message`, and `reason` output.
+- [x] Remove hard cooldown suppression from the MVP decision path so alerting follows the model decision.
+- [x] Store emitted alert events as session JSONL.
+- [x] Store sanitized decision requests and raw provider responses as session JSONL.
+- [x] Rewrite the DeepSeek prompt with few-shot examples for neutral talk, harsh insult/profanity, and pressure/interruption.
+- [ ] Add full empty-segment suppression before decision calls if Qwen produces noisy finals.
+- [x] Trigger short generated Chinese nudges in the UI display.
 - [x] Present alerts as full-screen acknowledgeable nudges.
 - [x] Keep repeat-alert throttling out of the visible monitor and alert experience.
-- [x] Store classifier inputs and outputs as JSONL.
+- [x] Store decision inputs and outputs as JSONL.
 
 ## Phase 6: Web Harness
 
 - [x] Build foreground browser UI for transcript display and nudge display.
 - [x] Fit the main monitor into a single app-like screen on desktop web and mobile-sized web, with provider/debug details kept in Settings.
+- [x] Keep monitor transcript in a contained auto-scrolling region without ellipsis truncation.
+- [x] Keep calendar month grid in a one-screen layout with selected-day detail as a second-level overlay.
 - [x] Use the same Node proxy boundary as the app.
 - [x] Implement real web microphone capture to the same Node proxy boundary.
 - [ ] Validate ASR audio formatting and provider event handling with real Qwen credentials.
-- [x] Validate classifier prompt and response parsing in mock mode.
+- [x] Validate decision prompt and response parsing in mock mode.
 - [x] Label web results as foreground-only and not Android background proof.
 
 ## Phase 7: Validation
@@ -88,7 +92,7 @@
 - [ ] Validate screen off while recording.
 - [ ] Validate battery saver or OEM battery restrictions behavior.
 - [ ] Validate network interruption and proxy restart behavior.
-- [ ] Validate backend repeat-alert suppression prevents repeated nudges.
+- [ ] Validate DeepSeek request/response debug artifacts contain transcript context and raw model content without API keys.
 - [ ] Validate no provider key appears in app bundle, browser source, logs, or debug files.
 - [ ] Record device model, Android version, Expo build type, and observed failures for each run.
 

@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, Vibration, View } from "react-native";
-import type { ChillEmotion, PipelineEvent, RiskLevel, SessionState } from "@chill/shared";
+import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vibration, View } from "react-native";
+import type { AlertLevel, ChillEmotion, PipelineEvent, SessionState } from "@chill/shared";
 import { Screen } from "@/components/Screen";
 import { createPipeline, type ChillPipeline } from "@/pipeline";
 import { colors, font } from "@/theme";
@@ -17,18 +17,16 @@ const emotionLabel: Record<ChillEmotion, string> = {
   unknown: "未知"
 };
 
-const riskLabel: Record<RiskLevel, string> = {
+const levelLabel: Record<AlertLevel, string> = {
   none: "平稳",
-  low: "留意",
-  medium: "需要提醒",
-  high: "马上停一下"
+  soft: "轻提醒",
+  urgent: "马上停一下"
 };
 
-const riskWeight: Record<RiskLevel, number> = {
+const levelWeight: Record<AlertLevel, number> = {
   none: 0,
-  low: 1,
-  medium: 2,
-  high: 3
+  soft: 2,
+  urgent: 3
 };
 
 const playNudgeSignal = () => {
@@ -58,6 +56,7 @@ export default function ListeningScreen() {
   const pipeline = useRef<ChillPipeline | null>(null);
   const unsubscribe = useRef<(() => void) | null>(null);
   const stateRef = useRef<SessionState>("idle");
+  const transcriptScroll = useRef<ScrollView | null>(null);
   const pulse = useRef(new Animated.Value(0)).current;
   const { height, width } = useWindowDimensions();
   const [state, setState] = useState<SessionState>("idle");
@@ -66,11 +65,11 @@ export default function ListeningScreen() {
   const [emotion, setEmotion] = useState<ChillEmotion>("unknown");
   const [partial, setPartial] = useState("");
   const [transcript, setTranscript] = useState("");
-  const [risk, setRisk] = useState<RiskLevel>("none");
-  const [alert, setAlert] = useState<{ visible: boolean; text: string; risk: RiskLevel }>({
+  const [level, setLevel] = useState<AlertLevel>("none");
+  const [alert, setAlert] = useState<{ visible: boolean; text: string; level: AlertLevel }>({
     visible: false,
     text: "",
-    risk: "none"
+    level: "none"
   });
 
   const compact = height < 720 || width < 430;
@@ -85,7 +84,7 @@ export default function ListeningScreen() {
     if (state === "error") return "需要处理";
     return "待命";
   }, [state]);
-  const activeBars = Math.min(12, (live ? 4 : 1) + riskWeight[risk] * 2 + (partial ? 2 : 0));
+  const activeBars = Math.min(12, (live ? 4 : 1) + levelWeight[level] * 2 + (partial ? 2 : 0));
   const ringScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.08] });
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.32, 0.08] });
   const mainIcon = live ? "radio" : state === "error" ? "alert-circle-outline" : "radio-outline";
@@ -122,6 +121,10 @@ export default function ListeningScreen() {
     const timer = setTimeout(() => setAlert(current => ({ ...current, visible: false })), 12_000);
     return () => clearTimeout(timer);
   }, [alert.visible, alert.text]);
+
+  useEffect(() => {
+    transcriptScroll.current?.scrollToEnd({ animated: true });
+  }, [partial, transcript]);
 
   useEffect(() => () => {
     unsubscribe.current?.();
@@ -160,11 +163,11 @@ export default function ListeningScreen() {
       setTranscript(current => (current ? `${current} ${event.text}` : event.text));
     }
     if (event.type === "alert") {
-      setRisk(event.risk);
-      setAlert({ visible: true, text: event.nudge, risk: event.risk });
+      setLevel(event.level);
+      setAlert({ visible: true, text: event.message, level: event.level });
       playNudgeSignal();
     }
-    if (event.type === "decision") setRisk(event.decision.risk);
+    if (event.type === "decision") setLevel(event.decision.level);
     if (event.type === "error") {
       setErrorText(event.message);
       if (stateRef.current === "finishing") setState("stopped");
@@ -177,7 +180,7 @@ export default function ListeningScreen() {
     setAudio("麦克风待命");
     setTranscript("");
     setPartial("");
-    setRisk("none");
+    setLevel("none");
     unsubscribe.current?.();
     pipeline.current?.stop();
     pipeline.current = await createPipeline();
@@ -195,12 +198,12 @@ export default function ListeningScreen() {
       <View style={styles.appShell}>
         <View style={styles.header}>
           <Text style={styles.title}>监听</Text>
-          <View style={[styles.statePill, live && styles.statePillLive, risk !== "none" && styles.statePillRisk, state === "error" && styles.statePillError]}>
-            <Text style={[styles.statePillText, (live || risk !== "none" || state === "error") && styles.statePillTextActive]}>{stateLabel}</Text>
+          <View style={[styles.statePill, live && styles.statePillLive, level !== "none" && styles.statePillRisk, state === "error" && styles.statePillError]}>
+            <Text style={[styles.statePillText, (live || level !== "none" || state === "error") && styles.statePillTextActive]}>{stateLabel}</Text>
           </View>
         </View>
 
-        <View style={[styles.monitor, live && styles.monitorLive, risk !== "none" && styles.monitorRisk, state === "error" && styles.monitorError, compact && styles.monitorCompact]}>
+        <View style={[styles.monitor, live && styles.monitorLive, level !== "none" && styles.monitorRisk, state === "error" && styles.monitorError, compact && styles.monitorCompact]}>
           <Pressable
             disabled={finishing}
             onPress={active ? stop : start}
@@ -218,13 +221,13 @@ export default function ListeningScreen() {
 
           <View style={styles.signalRail}>
             {Array.from({ length: 12 }).map((_, index) => (
-              <View key={index} style={[styles.signalBar, index < activeBars && styles.signalBarOn, risk === "high" && index < activeBars && styles.signalBarHot, { height: 10 + (index % 4) * (compact ? 7 : 10) }]} />
+              <View key={index} style={[styles.signalBar, index < activeBars && styles.signalBarOn, level === "urgent" && index < activeBars && styles.signalBarHot, { height: 10 + (index % 4) * (compact ? 7 : 10) }]} />
             ))}
           </View>
 
           <View style={styles.metrics}>
             <Metric label="情绪" value={emotionLabel[emotion]} />
-            <Metric label="提醒" value={riskLabel[risk]} />
+            <Metric label="提醒" value={levelLabel[level]} />
             <Metric label="麦克风" value={audio} />
           </View>
         </View>
@@ -238,15 +241,17 @@ export default function ListeningScreen() {
               <Ionicons color={colors.muted} name="chatbubble-ellipses-outline" size={17} />
             )}
           </View>
-          <Text numberOfLines={compact ? 2 : 3} style={[styles.transcript, !transcript && !partial && styles.empty]}>
-            {transcript || partial ? transcript : "等待转写"}
-            {partial ? <Text style={styles.partial}> {partial}</Text> : null}
-          </Text>
+          <ScrollView ref={transcriptScroll} style={styles.transcriptScroll} contentContainerStyle={styles.transcriptContent}>
+            <Text style={[styles.transcript, !transcript && !partial && styles.empty]}>
+              {transcript || partial ? transcript : "等待转写"}
+              {partial ? <Text style={styles.partial}> {partial}</Text> : null}
+            </Text>
+          </ScrollView>
         </View>
       </View>
 
       <Modal transparent visible={alert.visible} animationType="fade" onRequestClose={() => setAlert(current => ({ ...current, visible: false }))}>
-        <View style={[styles.alertScreen, alert.risk === "high" && styles.alertScreenHigh]}>
+        <View style={[styles.alertScreen, alert.level === "urgent" && styles.alertScreenHigh]}>
           <View style={styles.alertMark}>
             <Ionicons color={colors.surface} name="hand-left-outline" size={34} />
           </View>
@@ -283,16 +288,16 @@ const styles = StyleSheet.create({
   statePillError: { backgroundColor: colors.clay, borderColor: colors.clay },
   statePillText: { color: colors.muted, fontFamily: font, fontSize: 13, fontWeight: "800" },
   statePillTextActive: { color: colors.surface },
-  monitor: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 8, borderWidth: 1, flex: 1, gap: 14, justifyContent: "center", minHeight: 0, overflow: "hidden", padding: 14 },
+  monitor: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 8, borderWidth: 1, flex: 1.2, gap: 12, justifyContent: "center", minHeight: 0, overflow: "hidden", padding: 12 },
   monitorCompact: { gap: 9, padding: 10 },
   monitorLive: { backgroundColor: "#F1F6E9", borderColor: colors.moss },
   monitorRisk: { backgroundColor: "#FAF1E4", borderColor: colors.amber },
   monitorError: { backgroundColor: "#F7E8E2", borderColor: colors.clay },
   listenButton: { alignItems: "center", justifyContent: "center", width: "100%" },
   listenButtonCompact: { flexShrink: 1 },
-  ringStage: { alignItems: "center", aspectRatio: 1, justifyContent: "center", maxWidth: 290, minWidth: 210, width: "62%" },
-  ringStageCompact: { maxWidth: 220, minWidth: 172, width: "58%" },
-  ringStageDesktop: { maxWidth: 320, width: "42%" },
+  ringStage: { alignItems: "center", aspectRatio: 1, justifyContent: "center", maxWidth: 250, minWidth: 188, width: "54%" },
+  ringStageCompact: { maxWidth: 188, minWidth: 150, width: "50%" },
+  ringStageDesktop: { maxWidth: 270, width: "36%" },
   outerRing: { backgroundColor: colors.leaf, borderRadius: 999, height: "94%", position: "absolute", width: "94%" },
   outerRingLive: { backgroundColor: colors.moss },
   innerRing: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.leaf, borderRadius: 999, borderWidth: 16, gap: 5, height: "76%", justifyContent: "center", width: "76%" },
@@ -303,7 +308,7 @@ const styles = StyleSheet.create({
   listenTitleLive: { color: colors.surface },
   listenMeta: { color: colors.muted, fontFamily: font, fontSize: 13, fontWeight: "800" },
   listenMetaLive: { color: colors.leaf },
-  signalRail: { alignItems: "center", flexDirection: "row", gap: 5, height: 48, justifyContent: "center", width: "100%" },
+  signalRail: { alignItems: "center", flexDirection: "row", gap: 5, height: 42, justifyContent: "center", width: "100%" },
   signalBar: { backgroundColor: "#DFD9CA", borderRadius: 99, width: 8 },
   signalBarOn: { backgroundColor: colors.moss },
   signalBarHot: { backgroundColor: colors.clay },
@@ -311,10 +316,12 @@ const styles = StyleSheet.create({
   metric: { backgroundColor: "rgba(255,253,247,0.62)", borderColor: colors.line, borderRadius: 8, borderWidth: 1, flex: 1, gap: 3, minWidth: 0, paddingHorizontal: 10, paddingVertical: 8 },
   metricLabel: { color: colors.muted, fontFamily: font, fontSize: 11, fontWeight: "800" },
   metricValue: { color: colors.ink, fontFamily: font, fontSize: 13, fontWeight: "800" },
-  transcriptDock: { backgroundColor: "#F8F6EF", borderColor: colors.line, borderRadius: 8, borderWidth: 1, gap: 7, minHeight: 112, padding: 12 },
-  transcriptDockCompact: { minHeight: 88, padding: 10 },
+  transcriptDock: { backgroundColor: "#F8F6EF", borderColor: colors.line, borderRadius: 8, borderWidth: 1, flex: 0.82, gap: 7, minHeight: 150, padding: 12 },
+  transcriptDockCompact: { flex: 0.9, minHeight: 126, padding: 10 },
   transcriptHeader: { alignItems: "center", flexDirection: "row", gap: 10, justifyContent: "space-between" },
   panelLabel: { color: colors.ink, fontFamily: font, fontSize: 13, fontWeight: "800" },
+  transcriptScroll: { flex: 1, minHeight: 0 },
+  transcriptContent: { paddingBottom: 4 },
   transcript: { color: colors.muted, fontFamily: font, fontSize: 15, lineHeight: 23 },
   partial: { color: colors.ink, fontWeight: "700" },
   empty: { color: colors.muted },

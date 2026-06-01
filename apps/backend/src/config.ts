@@ -1,7 +1,6 @@
 import path from "node:path";
 import process from "node:process";
 import { config as loadEnv } from "dotenv";
-import { defaultCooldownMs } from "@chill/shared";
 
 loadEnv({ path: path.resolve(process.cwd(), "../../.env") });
 loadEnv();
@@ -20,7 +19,6 @@ export const appConfig = {
   dataDir: path.resolve(process.cwd(), process.env.CHILL_DATA_DIR || "./.data"),
   mockAsr: bool(process.env.CHILL_MOCK_ASR, !process.env.DASHSCOPE_API_KEY),
   mockDecision: bool(process.env.CHILL_MOCK_DECISION, !process.env.DEEPSEEK_API_KEY),
-  alertCooldownMs: number(process.env.CHILL_ALERT_COOLDOWN_MS, defaultCooldownMs),
   qwen: {
     apiKey: process.env.DASHSCOPE_API_KEY || "",
     model: process.env.DASHSCOPE_ASR_MODEL || process.env.ALIYUN_ASR_MODEL || "qwen3-asr-flash-realtime-2026-02-10",

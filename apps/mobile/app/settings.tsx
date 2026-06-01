@@ -15,8 +15,6 @@ export default function SettingsScreen() {
     getBackendHealth().then(setHealth);
   }, []);
 
-  const repeatSuppression = health ? `${Math.round(health.alertCooldownMs / 1000)} 秒` : "后端返回后显示";
-
   return (
     <Screen>
       <PageTitle title="调试设置" subtitle="后端、提供商和本地留存状态集中放在这里，不占用监听主屏。" />
@@ -34,7 +32,7 @@ export default function SettingsScreen() {
         <InfoRow icon="radio-outline" label="ASR" value={health?.qwen.enabled ? health.qwen.model : "模拟 ASR"} />
         <InfoRow icon="speedometer-outline" label="采样率" value={health ? `${health.qwen.sampleRate} Hz` : "等待连接"} />
         <InfoRow icon="flash-outline" label="决策" value={health?.deepseek.enabled ? health.deepseek.model : "模拟决策"} />
-        <InfoRow icon="notifications-outline" label="提醒抑制" value={repeatSuppression} />
+        <InfoRow icon="notifications-outline" label="提醒输出" value="alert / level / message / reason" />
       </Card>
       <Card tone="quiet">
         <Text style={styles.sectionTitle}>Android 包与存储</Text>

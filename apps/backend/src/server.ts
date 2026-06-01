@@ -17,7 +17,6 @@ const decisionSchema = z.object({
   transcript: z.string(),
   recentTranscripts: z.array(z.string()).default([]),
   emotion: z.enum(["neutral", "happy", "sad", "angry", "fearful", "disgusted", "surprised", "unknown"]),
-  lastAlertAt: z.string().optional(),
   sessionStartedAt: z.string()
 });
 
@@ -38,7 +37,6 @@ const health = (): BackendHealth => ({
     dataDir: appConfig.dataDir,
     retention: "always_on"
   },
-  alertCooldownMs: appConfig.alertCooldownMs,
   startedAt
 });
 

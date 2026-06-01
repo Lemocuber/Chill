@@ -80,7 +80,7 @@ Useful scripts:
 - `npm run verify`: typecheck plus lint scripts.
 
 Provider keys stay server-side in `.env`. The app/browser never calls Qwen or DeepSeek directly. Without `DASHSCOPE_API_KEY`, the backend uses mock ASR. Without `DEEPSEEK_API_KEY`, the decision endpoint uses deterministic mock classification.
-Decision cooldown is enforced by the backend with `CHILL_ALERT_COOLDOWN_MS` defaulting to `45000`, and emitted or suppressed nudges are written to each session's `alerts.jsonl`.
+Decision output uses the minimal `alert`, `level`, `message`, `reason` schema. DeepSeek request messages are stored without secrets in `decision-requests.jsonl`, raw provider content/status/latency in `decision-raw-responses.jsonl`, normalized decisions in `decisions.jsonl`, and displayed alerts in `alerts.jsonl`.
 
 ## Docs
 

@@ -1,5 +1,5 @@
 import type { ChillEmotion, DecisionResult, PipelineEvent, TranscriptEvent } from "@chill/shared";
-import { defaultCooldownMs, gentleNudges } from "@chill/shared";
+import { gentleNudges } from "@chill/shared";
 import type { ChillPipeline, PipelineListener } from "./types";
 
 const id = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
@@ -54,11 +54,10 @@ export class MockChillPipeline implements ChillPipeline {
     const decision: DecisionResult = {
       id: id("decision"),
       sessionId: this.sessionId,
-      risk: "medium",
-      reasonCode: "mock_mode",
-      nudge: gentleNudges[0],
-      confidence: 0.72,
-      cooldownMs: defaultCooldownMs,
+      alert: true,
+      level: "soft",
+      message: gentleNudges[0],
+      reason: "mock_escalation_signal",
       provider: "mock",
       latencyMs: 240,
       at: new Date().toISOString()
@@ -68,9 +67,9 @@ export class MockChillPipeline implements ChillPipeline {
       id: id("alert"),
       type: "alert",
       sessionId: this.sessionId,
-      nudge: decision.nudge || "语气放轻一点。",
-      reasonCode: decision.reasonCode,
-      risk: decision.risk,
+      message: decision.message || "语气放轻一点。",
+      reason: decision.reason,
+      level: decision.level,
       at: new Date().toISOString()
     });
   }

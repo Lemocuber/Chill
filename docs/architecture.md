@@ -25,7 +25,7 @@ Chill should be built as a React Native + Expo app with a local Node backend pro
 8. Proxy forwards normalized ASR events to the app.
 9. App stores raw audio, ASR events, timestamps, and session state for debug.
 10. Decision logic evaluates final transcripts, recent context, and Qwen emotion.
-11. If risk crosses the MVP threshold, the app triggers display, soft SFX, and haptic feedback.
+11. If the decision result has `alert: true`, the app triggers display, soft SFX, and haptic feedback.
 12. Stop sends `session.finish`, waits for final ASR events, persists final logs, then tears down recording and sockets.
 
 ## ASR Pipeline
@@ -42,19 +42,27 @@ Chill should be built as a React Native + Expo app with a local Node backend pro
 
 ## Decision Pipeline
 
-- MVP classifier input:
+- MVP decision input:
   - Latest final transcript.
   - Recent transcript window.
   - Qwen emotion label.
-  - Recent alert cooldown state.
-  - Basic session timing.
+  - Latency budget.
 - Use `deepseek-v4-flash` via the OpenAI-compatible DeepSeek endpoint.
-- Disable thinking for low-latency alert classification unless tests show accuracy requires it.
-- Return a small structured result: risk level, reason code, suggested Chinese nudge, and cooldown recommendation.
-- Keep classifier prompts and outputs in debug storage.
+- The system prompt describes an ongoing family conversation, mainly parent-to-child, and asks for gentle interruption before harm.
+- Use few-shot examples covering neutral family talk, harsh insults/profanity, and pressure/interruption.
+- Disable thinking for low-latency alert decisions unless tests show accuracy requires it.
+- Return only JSON using the minimal decision contract: `alert: boolean`, `level: "none" | "soft" | "urgent"`, `message: string | null`, `reason: string`.
+- Allow the model to generate short Chinese alert text; do not constrain output to a fixed nudge enum.
+- Keep sanitized request messages and raw provider content/status/latency in debug storage:
+  - `decision-requests.jsonl`
+  - `decision-raw-responses.jsonl`
+  - `decision-inputs.jsonl`
+  - `decisions.jsonl`
 - Use deterministic local guardrails around the model result:
-  - Suppress repeated alerts during cooldown.
-  - Suppress empty or low-confidence ASR segments.
+  - Parse JSON and coerce legacy/provider-shaped fields into the minimal schema.
+  - Clamp invalid levels.
+  - Force `message: null` and `level: "none"` when `alert` is false.
+  - Suppress empty ASR segments before spending a decision call.
   - Prefer no alert over a harsh or diagnostic message.
 
 ## Android Recording Constraints
@@ -81,6 +89,9 @@ Chill should be built as a React Native + Expo app with a local Node backend pro
 - Suggested layout:
   - `sessions/<sessionId>/audio/`
   - `sessions/<sessionId>/asr-events.jsonl`
+  - `sessions/<sessionId>/decision-requests.jsonl`
+  - `sessions/<sessionId>/decision-raw-responses.jsonl`
+  - `sessions/<sessionId>/decision-inputs.jsonl`
   - `sessions/<sessionId>/decisions.jsonl`
   - `sessions/<sessionId>/alerts.jsonl`
   - `sessions/<sessionId>/session.json`
