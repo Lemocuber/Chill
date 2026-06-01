@@ -64,7 +64,7 @@
 - [x] Store sanitized decision requests and raw provider responses as session JSONL.
 - [x] Rewrite the DeepSeek prompt with few-shot examples for neutral talk, harsh insult/profanity, and pressure/interruption.
 - [x] Add full empty-segment suppression before decision calls if Qwen produces noisy finals.
-- [x] Cap prior context by total text length (`decisionContextCharLimit = 320`) without cutting utterances mid-string.
+- [x] Cap prior context by weighted length (`decisionContextWeightedCharLimit = 200`; basic ASCII counts as 1/3, non-ASCII counts as 1) without cutting utterances mid-string.
 - [x] Trigger short generated Chinese nudges in the UI display.
 - [x] Present alerts as full-screen acknowledgeable nudges.
 - [x] Keep repeat-alert throttling out of the visible monitor and alert experience.

@@ -32,7 +32,7 @@ Chill is a Chinese-language mobile app that helps smooth tense family conversati
 5. Android foreground service shows a persistent recording notification.
 6. Audio is streamed as PCM16 mono 16 kHz chunks to the local proxy.
 7. ASR produces partial and final Chinese transcript events plus Qwen emotion labels.
-8. Decision logic evaluates only non-empty final transcripts whose Qwen emotion is in the conservative negative set (`sad`, `angry`, `fearful`, `disgusted`), using the latest utterance plus capped prior text context with a minimal `alert`, `level`, `message` contract.
+8. Decision logic evaluates only non-empty final transcripts whose Qwen emotion is in the conservative negative set (`sad`, `angry`, `fearful`, `disgusted`), using the latest utterance plus capped prior text context with a minimal `alert`, `level`, `message` contract. The decision is primarily about the latest utterance; prior context only helps interpret ambiguity or continuation.
 9. On alert, the app takes over the screen with a gentle full-screen nudge such as:
    - "先停一下，换个说法。"
    - "语气放轻一点。"

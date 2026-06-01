@@ -1,4 +1,4 @@
-import { decisionContextCharLimit, decisionTriggerEmotions } from "@chill/shared";
+import { buildDecisionContext, decisionTriggerEmotions } from "@chill/shared";
 import type { AlertLevel, ChillEmotion, DecisionInput, DecisionResult, PipelineEvent, TranscriptEvent } from "@chill/shared";
 import { createAudioCapture, type AudioCapture } from "@/audio/capture";
 import { asrWsUrl, backendUrl } from "@/lib/backend";
@@ -8,8 +8,6 @@ const id = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString
 const finishCloseMs = 12_500;
 const stopSettleMs = 15_000;
 const captureStopGraceMs = 1_500;
-const contextSeparator = "\n";
-
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const levels = ["none", "soft", "urgent"] as const;
 const isLevel = (value: unknown): value is AlertLevel => levels.includes(value as AlertLevel);
@@ -159,15 +157,7 @@ export class BackendChillPipeline implements ChillPipeline {
   }
 
   private buildContext() {
-    const pieces: string[] = [];
-    for (let i = this.finals.length - 1; i >= 0; i -= 1) {
-      const text = this.finals[i].trim();
-      if (!text) continue;
-      const next = [text, ...pieces].join(contextSeparator);
-      if ([...next].length > decisionContextCharLimit) break;
-      pieces.unshift(text);
-    }
-    return pieces.join(contextSeparator);
+    return buildDecisionContext(this.finals);
   }
 
   private async decide(event: TranscriptEvent, context: string) {

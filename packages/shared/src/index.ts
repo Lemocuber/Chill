@@ -13,7 +13,23 @@ export type AlertLevel = "none" | "soft" | "urgent";
 // Conservative negative-connotation Qwen-ASR emotions from the local handoff.
 // `surprised` stays neutral/mixed until product validation says otherwise.
 export const decisionTriggerEmotions = ["sad", "angry", "fearful", "disgusted"] as const satisfies readonly ChillEmotion[];
-export const decisionContextCharLimit = 320;
+export const decisionContextWeightedCharLimit = 200;
+
+export const decisionContextWeightedLength = (text: string) =>
+  [...text].reduce((sum, char) => sum + (char.codePointAt(0)! <= 0x7f ? 1 : 3), 0) / 3;
+
+export const buildDecisionContext = (transcripts: string[], latest = "", limit = decisionContextWeightedCharLimit) => {
+  const prior = latest && transcripts.at(-1)?.trim() === latest.trim() ? transcripts.slice(0, -1) : transcripts;
+  const pieces: string[] = [];
+  for (let i = prior.length - 1; i >= 0; i -= 1) {
+    const piece = prior[i].trim();
+    if (!piece) continue;
+    const next = [piece, ...pieces].join("\n");
+    if (decisionContextWeightedLength(next) > limit) break;
+    pieces.unshift(piece);
+  }
+  return pieces.join("\n");
+};
 
 export type SessionState = "idle" | "connecting" | "listening" | "finishing" | "stopped" | "error";
 

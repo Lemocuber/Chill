@@ -2,7 +2,7 @@ import http from "node:http";
 import cors from "cors";
 import express from "express";
 import { z } from "zod";
-import { decisionContextCharLimit } from "@chill/shared";
+import { buildDecisionContext } from "@chill/shared";
 import type { BackendHealth, DecisionInput } from "@chill/shared";
 import { appConfig } from "./config.js";
 import { attachAsrServer } from "./asrSocket.js";
@@ -14,18 +14,6 @@ app.use(cors());
 app.use(express.json({ limit: "1mb" }));
 
 const text = z.string().transform(value => value.trim());
-const cappedContext = (transcripts: string[], latest: string) => {
-  const prior = transcripts.at(-1)?.trim() === latest ? transcripts.slice(0, -1) : transcripts;
-  const pieces: string[] = [];
-  for (let i = prior.length - 1; i >= 0; i -= 1) {
-    const piece = prior[i].trim();
-    if (!piece) continue;
-    const next = [piece, ...pieces].join("\n");
-    if ([...next].length > decisionContextCharLimit) break;
-    pieces.unshift(piece);
-  }
-  return pieces.join("\n");
-};
 
 const decisionSchema = z.object({
   sessionId: z.string().min(1),
@@ -43,7 +31,7 @@ const decisionSchema = z.object({
   : {
     sessionId: input.sessionId,
     latest: input.transcript,
-    context: cappedContext(input.recentTranscripts, input.transcript),
+    context: buildDecisionContext(input.recentTranscripts, input.transcript),
     sessionStartedAt: input.sessionStartedAt
   });
 

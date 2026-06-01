@@ -24,7 +24,7 @@ Chill should be built as a React Native + Expo app with a local Node backend pro
 7. Qwen server-side VAD emits partial transcripts, final transcripts, and built-in emotion labels.
 8. Proxy forwards normalized ASR events to the app.
 9. App stores raw audio, ASR events, timestamps, and session state for debug.
-10. Decision logic evaluates final transcripts, recent context, and Qwen emotion.
+10. Decision logic evaluates the latest final transcript, bounded prior context, and Qwen emotion.
 11. If the decision result has `alert: true`, the app triggers display, soft SFX, and haptic feedback.
 12. Stop sends `session.finish`, waits for final ASR events, persists final logs, then tears down recording and sockets.
 
@@ -47,9 +47,11 @@ Chill should be built as a React Native + Expo app with a local Node backend pro
   - Prior final transcripts concatenated into `context`.
 - The app only calls `/decision` for conservative negative Qwen emotion labels: `sad`, `angry`, `fearful`, `disgusted`.
 - `neutral`, `happy`, `surprised`, `unknown`, and empty final transcripts are skipped before any DeepSeek call. `surprised` is treated as neutral/mixed until product validation changes the configured set.
-- Prior context is capped by total text length with `decisionContextCharLimit = 320`; utterances are added newest-first until adding the next whole utterance would exceed the cap, so no utterance is cut mid-string.
+- Prior context is capped by weighted length with `decisionContextWeightedCharLimit = 200`; non-ASCII/CJK/full-width characters count as 1, basic ASCII counts as 1/3, and utterances are added newest-first until adding the next whole utterance would exceed the cap, so no utterance is cut mid-string.
+- The latest utterance is excluded from `context`; the prompt tells DeepSeek to primarily judge `latest`, with `context` only for ambiguity, reference, or tone continuity.
 - Use `deepseek-v4-flash` via the OpenAI-compatible DeepSeek endpoint.
 - The system prompt describes an ongoing family conversation, mainly parent-to-child, and asks for gentle interruption before harm.
+- The system prompt explicitly says not to alert on a harmless or de-escalating latest utterance solely because prior context was bad.
 - Use few-shot examples covering neutral family talk, harsh insults/profanity, and pressure/interruption.
 - Disable thinking for low-latency alert decisions unless tests show accuracy requires it.
 - Return only JSON using the minimal decision contract: `alert: boolean`, `level: "none" | "soft" | "urgent"`, `message: string | null`.
