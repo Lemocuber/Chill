@@ -1,5 +1,5 @@
+import { decisionTriggerEmotions, gentleNudges } from "@chill/shared";
 import type { ChillEmotion, DecisionResult, PipelineEvent, TranscriptEvent } from "@chill/shared";
-import { gentleNudges } from "@chill/shared";
 import type { ChillPipeline, PipelineListener } from "./types";
 
 const id = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
@@ -41,7 +41,7 @@ export class MockChillPipeline implements ChillPipeline {
       this.timers.push(setTimeout(() => {
         const final = this.transcript("transcript.final", text, emotion);
         this.emit(final);
-        if (emotion === "angry") this.emitDecision(text);
+        if (decisionTriggerEmotions.includes(emotion as typeof decisionTriggerEmotions[number])) this.emitDecision(text);
       }, 420));
     }, delay));
   }

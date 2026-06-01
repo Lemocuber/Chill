@@ -54,7 +54,8 @@
 ## Phase 5: Decision And Alerting
 
 - [x] Build transcript context assembly from final ASR events.
-- [x] Add Qwen emotion labels to decision input.
+- [x] Gate decision calls to conservative negative Qwen emotion labels: `sad`, `angry`, `fearful`, `disgusted`.
+- [x] Keep Qwen emotion out of the LLM prompt payload.
 - [x] Call DeepSeek `deepseek-v4-flash` through the backend boundary when configured.
 - [x] Disable thinking for low-latency classification.
 - [x] Parse structured `alert`, `level`, `message`, and `reason` output.
@@ -62,7 +63,8 @@
 - [x] Store emitted alert events as session JSONL.
 - [x] Store sanitized decision requests and raw provider responses as session JSONL.
 - [x] Rewrite the DeepSeek prompt with few-shot examples for neutral talk, harsh insult/profanity, and pressure/interruption.
-- [ ] Add full empty-segment suppression before decision calls if Qwen produces noisy finals.
+- [x] Add full empty-segment suppression before decision calls if Qwen produces noisy finals.
+- [x] Cap prior context by total text length (`decisionContextCharLimit = 320`) without cutting utterances mid-string.
 - [x] Trigger short generated Chinese nudges in the UI display.
 - [x] Present alerts as full-screen acknowledgeable nudges.
 - [x] Keep repeat-alert throttling out of the visible monitor and alert experience.

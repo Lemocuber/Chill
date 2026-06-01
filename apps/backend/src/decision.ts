@@ -47,13 +47,13 @@ const providerFallback = async (input: DecisionInput, startedAt: number, error: 
 };
 
 const mockDecision = (input: DecisionInput, startedAt: number): DecisionResult => {
-  const risky = /闭嘴|怎么这么|你总是|别哭|不许|烦死|没用|吼|快点|废物|滚/.test(input.transcript) || input.emotion === "angry";
+  const risky = /闭嘴|怎么这么|你总是|别哭|不许|烦死|没用|吼|快点|废物|滚/.test(input.latest);
   return {
     id: id("decision"),
     sessionId: input.sessionId,
     alert: risky,
     level: risky ? "soft" : "none",
-    message: risky ? stableNudge(input.transcript) : null,
+    message: risky ? stableNudge(input.latest) : null,
     reason: risky ? "mock_escalation_signal" : "no_escalation_signal",
     provider: "mock",
     latencyMs: Date.now() - startedAt,
@@ -73,7 +73,7 @@ const normalizeDecision = (input: DecisionInput, raw: unknown, startedAt: number
   const message = alert
     ? short(
       typeof parsed.message === "string" ? parsed.message : typeof parsed.nudge === "string" ? parsed.nudge : typeof parsed.shortNudge === "string" ? parsed.shortNudge : "",
-      stableNudge(input.transcript)
+      stableNudge(input.latest)
     )
     : null;
 
@@ -117,13 +117,13 @@ const systemPrompt = `你是 Chill 的实时家庭对话提醒引擎。输入是
 - 低延迟优先，按最近转写和上下文做判断，不要长篇推理。
 
 示例：
-用户输入 {"latestTranscript":"我们先把书包放好，等下再一起看作业。","recentContext":["今天学校怎么样？"],"qwenEmotion":"neutral","latencyBudgetMs":3000}
+用户输入 {"latest":"我们先把书包放好，等下再一起看作业。","context":"今天学校怎么样？"}
 输出 {"alert":false,"level":"none","message":null,"reason":"neutral_family_talk"}
 
-用户输入 {"latestTranscript":"你怎么这么笨，这么简单都不会？","recentContext":["我不会这题。"],"qwenEmotion":"angry","latencyBudgetMs":3000}
+用户输入 {"latest":"你怎么这么笨，这么简单都不会？","context":"我不会这题。"}
 输出 {"alert":true,"level":"urgent","message":"先停一下，别伤人。","reason":"harsh_insult"}
 
-用户输入 {"latestTranscript":"快点快点，别解释了，马上给我写完。","recentContext":["我想说一下我的想法。"],"qwenEmotion":"neutral","latencyBudgetMs":3000}
+用户输入 {"latest":"快点快点，别解释了，马上给我写完。","context":"我想说一下我的想法。"}
 输出 {"alert":true,"level":"soft","message":"慢一点，听他说完。","reason":"pressure_and_interruption"}`;
 
 const decisionMessages = (input: DecisionInput) => [
@@ -131,13 +131,13 @@ const decisionMessages = (input: DecisionInput) => [
   {
     role: "user",
     content: JSON.stringify({
-      latestTranscript: input.transcript,
-      recentContext: input.recentTranscripts,
-      qwenEmotion: input.emotion,
-      latencyBudgetMs: 3000
+      latest: input.latest,
+      context: input.context
     })
   }
 ] as const;
+
+export const decisionMessagesForTest = decisionMessages;
 
 const recordAlert = async (input: DecisionInput, decision: DecisionResult) => {
   if (!decision.alert || !decision.message) return;
@@ -157,10 +157,8 @@ export const decide = async (input: DecisionInput): Promise<DecisionResult> => {
   const startedAt = Date.now();
   await appendJsonl(input.sessionId, "decision-inputs.jsonl", {
     sessionId: input.sessionId,
-    latestTranscript: input.transcript,
-    recentContext: input.recentTranscripts,
-    qwenEmotion: input.emotion,
-    latencyBudgetMs: 3000,
+    latest: input.latest,
+    context: input.context,
     sessionStartedAt: input.sessionStartedAt,
     at: new Date().toISOString()
   });

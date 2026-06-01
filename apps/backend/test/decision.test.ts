@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { DecisionInput } from "@chill/shared";
-import { normalizeDecisionForTest } from "../src/decision.ts";
+import { decisionMessagesForTest, normalizeDecisionForTest } from "../src/decision.ts";
 
 const input: DecisionInput = {
   sessionId: "session_test",
-  transcript: "你怎么这么笨，这么简单都不会？",
-  recentTranscripts: ["我不会这题。"],
-  emotion: "angry",
+  latest: "你怎么这么笨，这么简单都不会？",
+  context: "我不会这题。",
   sessionStartedAt: new Date(0).toISOString()
 };
 
@@ -51,5 +50,18 @@ describe("decision normalization", () => {
     assert.equal(decision.level, "urgent");
     assert.equal(decision.message, "慢一点，听他说完。");
     assert.equal(decision.reason, "pressure");
+  });
+
+  it("sends only latest and string context to the LLM user payload", () => {
+    const user = decisionMessagesForTest(input)[1];
+    const payload = JSON.parse(user.content);
+
+    assert.deepEqual(payload, {
+      latest: "你怎么这么笨，这么简单都不会？",
+      context: "我不会这题。"
+    });
+    assert.equal("recentContext" in payload, false);
+    assert.equal("qwenEmotion" in payload, false);
+    assert.equal("latencyBudgetMs" in payload, false);
   });
 });

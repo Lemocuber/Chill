@@ -10,6 +10,11 @@ export type ChillEmotion =
 
 export type AlertLevel = "none" | "soft" | "urgent";
 
+// Conservative negative-connotation Qwen-ASR emotions from the local handoff.
+// `surprised` stays neutral/mixed until product validation says otherwise.
+export const decisionTriggerEmotions = ["sad", "angry", "fearful", "disgusted"] as const satisfies readonly ChillEmotion[];
+export const decisionContextCharLimit = 320;
+
 export type SessionState = "idle" | "connecting" | "listening" | "finishing" | "stopped" | "error";
 
 export type BackendHealth = {
@@ -44,9 +49,8 @@ export type TranscriptEvent = {
 
 export type DecisionInput = {
   sessionId: string;
-  transcript: string;
-  recentTranscripts: string[];
-  emotion: ChillEmotion;
+  latest: string;
+  context: string;
   sessionStartedAt: string;
 };
 

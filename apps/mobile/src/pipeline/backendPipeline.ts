@@ -1,4 +1,5 @@
-import type { DecisionInput, PipelineEvent, TranscriptEvent } from "@chill/shared";
+import { decisionContextCharLimit, decisionTriggerEmotions } from "@chill/shared";
+import type { ChillEmotion, DecisionInput, PipelineEvent, TranscriptEvent } from "@chill/shared";
 import { createAudioCapture, type AudioCapture } from "@/audio/capture";
 import { asrWsUrl, backendUrl } from "@/lib/backend";
 import type { ChillPipeline, PipelineListener } from "./types";
@@ -7,6 +8,7 @@ const id = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString
 const finishCloseMs = 12_500;
 const stopSettleMs = 15_000;
 const captureStopGraceMs = 1_500;
+const contextSeparator = "\n";
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -135,17 +137,42 @@ export class BackendChillPipeline implements ChillPipeline {
     }
     this.emit(event as PipelineEvent);
     if (event.type === "transcript.final") {
-      this.finals = [...this.finals.slice(-5), event.text];
-      await this.decide(event);
+      const latest = event.text.trim();
+      if (!latest) {
+        console.info(`[Chill] skipped decision for empty final transcript in ${this.sessionId}`);
+        return;
+      }
+      const context = this.buildContext();
+      this.finals = [...this.finals, latest];
+      if (!this.shouldTriggerDecision(event.emotion)) {
+        console.info(`[Chill] skipped decision for non-negative emotion "${event.emotion}" in ${this.sessionId}`);
+        return;
+      }
+      await this.decide({ ...event, text: latest }, context);
     }
   }
 
-  private async decide(event: TranscriptEvent) {
+  private shouldTriggerDecision(emotion: ChillEmotion) {
+    return decisionTriggerEmotions.includes(emotion as typeof decisionTriggerEmotions[number]);
+  }
+
+  private buildContext() {
+    const pieces: string[] = [];
+    for (let i = this.finals.length - 1; i >= 0; i -= 1) {
+      const text = this.finals[i].trim();
+      if (!text) continue;
+      const next = [text, ...pieces].join(contextSeparator);
+      if ([...next].length > decisionContextCharLimit) break;
+      pieces.unshift(text);
+    }
+    return pieces.join(contextSeparator);
+  }
+
+  private async decide(event: TranscriptEvent, context: string) {
     const input: DecisionInput = {
       sessionId: this.sessionId,
-      transcript: event.text,
-      recentTranscripts: this.finals,
-      emotion: event.emotion,
+      latest: event.text,
+      context,
       sessionStartedAt: this.startedAt
     };
     const response = await fetch(`${backendUrl}/decision`, {

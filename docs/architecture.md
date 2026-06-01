@@ -43,16 +43,22 @@ Chill should be built as a React Native + Expo app with a local Node backend pro
 ## Decision Pipeline
 
 - MVP decision input:
-  - Latest final transcript.
-  - Recent transcript window.
-  - Qwen emotion label.
-  - Latency budget.
+  - Latest non-empty final transcript as `latest`.
+  - Prior final transcripts concatenated into `context`.
+- The app only calls `/decision` for conservative negative Qwen emotion labels: `sad`, `angry`, `fearful`, `disgusted`.
+- `neutral`, `happy`, `surprised`, `unknown`, and empty final transcripts are skipped before any DeepSeek call. `surprised` is treated as neutral/mixed until product validation changes the configured set.
+- Prior context is capped by total text length with `decisionContextCharLimit = 320`; utterances are added newest-first until adding the next whole utterance would exceed the cap, so no utterance is cut mid-string.
 - Use `deepseek-v4-flash` via the OpenAI-compatible DeepSeek endpoint.
 - The system prompt describes an ongoing family conversation, mainly parent-to-child, and asks for gentle interruption before harm.
 - Use few-shot examples covering neutral family talk, harsh insults/profanity, and pressure/interruption.
 - Disable thinking for low-latency alert decisions unless tests show accuracy requires it.
 - Return only JSON using the minimal decision contract: `alert: boolean`, `level: "none" | "soft" | "urgent"`, `message: string | null`, `reason: string`.
 - Allow the model to generate short Chinese alert text; do not constrain output to a fixed nudge enum.
+- DeepSeek request schema:
+  - `messages[0]`: system prompt with decision rules and examples.
+  - `messages[1]`: user JSON string shaped exactly as `{"latest":"...","context":"..."}`.
+  - Request body also sets `response_format: {"type":"json_object"}`, `thinking: {"type":"disabled"}`, `max_tokens: 140`, and `stream: false`.
+- The LLM prompt payload must not include Qwen emotion labels, latency budget, or an array of recent transcript pieces. Emotion is only used as the client-side trigger gate.
 - Keep sanitized request messages and raw provider content/status/latency in debug storage:
   - `decision-requests.jsonl`
   - `decision-raw-responses.jsonl`
@@ -62,7 +68,7 @@ Chill should be built as a React Native + Expo app with a local Node backend pro
   - Parse JSON and coerce legacy/provider-shaped fields into the minimal schema.
   - Clamp invalid levels.
   - Force `message: null` and `level: "none"` when `alert` is false.
-  - Suppress empty ASR segments before spending a decision call.
+  - Suppress empty or non-negative ASR finals before spending a decision call.
   - Prefer no alert over a harsh or diagnostic message.
 
 ## Android Recording Constraints
