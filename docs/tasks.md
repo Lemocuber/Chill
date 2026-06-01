@@ -16,7 +16,8 @@
 - [x] Add `expo-audio` recording dependency.
 - [x] Add foreground-service/native module strategy needed for Android microphone persistence.
 - [x] Add environment config and docs for LAN proxy URL testing with Android phones.
-- [x] Add basic Chinese UI for connection state, recording state, transcript, and latest nudge.
+- [x] Add Chinese UI for connection state, recording state, transcript, and latest nudge.
+- [x] Decide main monitor UX: monitoring-first surface, minimal copy, no always-on provider/debug status field.
 
 ## Phase 2: Local Node Proxy
 
@@ -56,10 +57,12 @@
 - [x] Call DeepSeek `deepseek-v4-flash` through the backend boundary when configured.
 - [x] Disable thinking for low-latency classification.
 - [x] Parse structured risk and nudge output.
-- [x] Enforce backend alert cooldown for repeated non-none decisions.
+- [x] Enforce backend repeat-alert suppression for repeated non-none decisions.
 - [x] Store emitted and suppressed alert/nudge events as session JSONL.
-- [ ] Add full low-confidence suppression and cooldown persistence across backend restarts.
+- [ ] Add full low-confidence suppression and repeat-suppression persistence across backend restarts.
 - [x] Trigger short neutral Chinese nudges in the UI display.
+- [x] Present alerts as full-screen acknowledgeable nudges.
+- [x] Keep repeat-alert throttling out of the visible monitor and alert experience.
 - [x] Store classifier inputs and outputs as JSONL.
 
 ## Phase 6: Web Harness
@@ -82,7 +85,7 @@
 - [ ] Validate screen off while recording.
 - [ ] Validate battery saver or OEM battery restrictions behavior.
 - [ ] Validate network interruption and proxy restart behavior.
-- [ ] Validate alert cooldown prevents repeated nudges.
+- [ ] Validate backend repeat-alert suppression prevents repeated nudges.
 - [ ] Validate no provider key appears in app bundle, browser source, logs, or debug files.
 - [ ] Record device model, Android version, Expo build type, and observed failures for each run.
 
@@ -92,6 +95,7 @@
 - Android native microphone streaming is wired through `expo-audio` AudioStream, but still needs custom dev build and physical-device validation.
 - Foreground service persistence, notification permission flow, screen-off behavior, and debug audio files under Android app external storage remain deferred validation work.
 - Web microphone capture is available for foreground provider testing without Android; backend debug artifacts include raw `audio/input.pcm` and JSONL events.
+- Main monitor should stay focused on listening state and quiet transcript flow; backend/provider details live in the Debug tab.
 
 ## Open Questions
 

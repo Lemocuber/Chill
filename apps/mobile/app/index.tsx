@@ -1,9 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, Vibration, View } from "react-native";
-import type { AlertEvent, ChillEmotion, PipelineEvent, RiskLevel, SessionState } from "@chill/shared";
-import { PageTitle, Screen } from "@/components/Screen";
-import { StatusPill } from "@/components/StatusPill";
+import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, Vibration, View } from "react-native";
+import type { ChillEmotion, PipelineEvent, RiskLevel, SessionState } from "@chill/shared";
+import { Screen } from "@/components/Screen";
 import { createPipeline, type ChillPipeline } from "@/pipeline";
 import { colors, font } from "@/theme";
 
@@ -25,14 +24,11 @@ const riskLabel: Record<RiskLevel, string> = {
   high: "马上停一下"
 };
 
-const reasonLabel: Record<AlertEvent["reasonCode"], string> = {
-  none: "没有风险",
-  raised_voice: "音量升高",
-  harsh_words: "措辞变重",
-  interrupting: "打断变多",
-  pressure: "压力升高",
-  mock_mode: "模拟提醒",
-  cooldown: "冷却中"
+const riskWeight: Record<RiskLevel, number> = {
+  none: 0,
+  low: 1,
+  medium: 2,
+  high: 3
 };
 
 const playNudgeSignal = () => {
@@ -61,6 +57,7 @@ const playNudgeSignal = () => {
 export default function ListeningScreen() {
   const pipeline = useRef<ChillPipeline | null>(null);
   const unsubscribe = useRef<(() => void) | null>(null);
+  const pulse = useRef(new Animated.Value(0)).current;
   const [state, setState] = useState<SessionState>("idle");
   const [connection, setConnection] = useState("未连接");
   const [audio, setAudio] = useState("麦克风待命");
@@ -69,34 +66,42 @@ export default function ListeningScreen() {
   const [partial, setPartial] = useState("");
   const [transcript, setTranscript] = useState("");
   const [risk, setRisk] = useState<RiskLevel>("none");
-  const [nudge, setNudge] = useState("当前没有提醒，保持自然对话。");
-  const [reason, setReason] = useState<AlertEvent["reasonCode"]>("none");
-  const [decisionProvider, setDecisionProvider] = useState("决策待命");
-  const [cooldownUntil, setCooldownUntil] = useState(0);
-  const [now, setNow] = useState(Date.now());
-  const [alert, setAlert] = useState<{ visible: boolean; text: string; risk: RiskLevel; reason: AlertEvent["reasonCode"] }>({
+  const [alert, setAlert] = useState<{ visible: boolean; text: string; risk: RiskLevel }>({
     visible: false,
     text: "",
-    risk: "none",
-    reason: "none"
+    risk: "none"
   });
 
   const live = state === "listening" || state === "connecting" || state === "finishing";
-  const cooldownSeconds = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
   const stateLabel = useMemo(() => {
-    if (state === "listening") return "正在倾听";
+    if (state === "listening") return "守听中";
     if (state === "connecting") return "连接中";
     if (state === "finishing") return "收尾中";
     if (state === "error") return "需要处理";
-    return "已暂停";
+    return "轻触开始";
   }, [state]);
+  const connectionLabel = connection.includes("在线") ? "在线" : connection.includes("模拟") ? "本机" : connection.includes("连接") ? "连接中" : "离线";
+  const connectionTone = connection.includes("在线") ? styles.dotOk : connection.includes("模拟") ? styles.dotMock : connection.includes("连接") ? styles.dotLive : styles.dotIdle;
+  const activeBars = Math.min(12, (live ? 4 : 1) + riskWeight[risk] * 2 + (partial ? 2 : 0));
+  const ringScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.08] });
+  const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.32, 0.08] });
+  const mainIcon = live ? "radio" : state === "error" ? "alert-circle-outline" : "radio-outline";
 
   useEffect(() => {
-    const timer = cooldownUntil > now || alert.visible ? setInterval(() => setNow(Date.now()), 1000) : undefined;
-    return () => {
-      if (timer) clearInterval(timer);
-    };
-  }, [alert.visible, cooldownUntil, now]);
+    if (!live) {
+      pulse.stopAnimation();
+      pulse.setValue(0);
+      return undefined;
+    }
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 1100, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true })
+      ])
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [live, pulse]);
 
   useEffect(() => {
     if (!alert.visible) return undefined;
@@ -129,20 +134,11 @@ export default function ListeningScreen() {
       setTranscript(current => (current ? `${current} ${event.text}` : event.text));
     }
     if (event.type === "alert") {
-      setNudge(event.nudge);
       setRisk(event.risk);
-      setReason(event.reasonCode);
-      setAlert({ visible: true, text: event.nudge, risk: event.risk, reason: event.reasonCode });
-      setCooldownUntil(Date.now() + 45_000);
+      setAlert({ visible: true, text: event.nudge, risk: event.risk });
       playNudgeSignal();
     }
-    if (event.type === "decision") {
-      setRisk(event.decision.risk);
-      setReason(event.decision.reasonCode);
-      setDecisionProvider(event.decision.provider === "deepseek" ? "DeepSeek 决策" : "模拟决策");
-      if (event.decision.nudge) setNudge(event.decision.nudge);
-      if (event.decision.cooldownMs) setCooldownUntil(Date.now() + event.decision.cooldownMs);
-    }
+    if (event.type === "decision") setRisk(event.decision.risk);
     if (event.type === "error") {
       setState("error");
       setErrorText(event.message);
@@ -155,9 +151,6 @@ export default function ListeningScreen() {
     setTranscript("");
     setPartial("");
     setRisk("none");
-    setReason("none");
-    setNudge("当前没有提醒，保持自然对话。");
-    setDecisionProvider("决策待命");
     unsubscribe.current?.();
     pipeline.current = await createPipeline();
     unsubscribe.current = pipeline.current.subscribe(onEvent);
@@ -173,41 +166,38 @@ export default function ListeningScreen() {
 
   return (
     <Screen>
-      <PageTitle title="家庭对话" subtitle="前台监听对话节奏；需要时用弹出提醒打断升级。" />
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.kicker}>Chill</Text>
+          <Text style={styles.title}>家庭对话</Text>
+        </View>
+        <View style={styles.connectionBadge}>
+          <View style={[styles.connectionDot, connectionTone]} />
+          <Text style={styles.connectionText}>{connectionLabel}</Text>
+        </View>
+      </View>
 
-      <View style={styles.monitor}>
-        <View style={styles.statusRail}>
-          <StatusPill label={stateLabel} tone={live ? "live" : state === "error" ? "warn" : "idle"} />
-          <StatusPill label={connection} tone={connection.includes("在线") ? "ok" : connection.includes("模拟") ? "warn" : "idle"} />
-          <StatusPill label={audio} tone={audio.includes("开启") ? "ok" : audio.includes("错误") || audio.includes("不支持") ? "warn" : "idle"} />
+      <View style={[styles.monitor, live && styles.monitorLive, risk !== "none" && styles.monitorRisk, state === "error" && styles.monitorError]}>
+        <View style={styles.monitorTop}>
+          <Text style={styles.monitorLabel}>{stateLabel}</Text>
+          <Text style={styles.monitorMeta}>{emotionLabel[emotion]} · {riskLabel[risk]}</Text>
         </View>
 
-        <View style={styles.controlDeck}>
-          <View style={[styles.listenOrb, live && styles.listenOrbLive, state === "error" && styles.listenOrbWarn]}>
-            <Ionicons color={live ? colors.surface : colors.moss} name={live ? "radio" : "radio-outline"} size={30} />
-            <Text style={[styles.orbTitle, live && styles.orbTitleLive]}>{live ? "正在听" : "待开始"}</Text>
-            <Text style={[styles.orbMeta, live && styles.orbMetaLive]}>{emotionLabel[emotion]} · {riskLabel[risk]}</Text>
+        <Pressable onPress={live ? stop : start} style={({ pressed }) => [styles.listenButton, pressed && styles.pressed]}>
+          <View style={styles.ringStage}>
+            <Animated.View style={[styles.outerRing, live && styles.outerRingLive, { opacity: ringOpacity, transform: [{ scale: ringScale }] }]} />
+            <View style={[styles.innerRing, live && styles.innerRingLive, state === "error" && styles.innerRingError]}>
+              <Ionicons color={live ? colors.surface : state === "error" ? colors.surface : colors.moss} name={mainIcon} size={34} />
+              <Text style={[styles.listenTitle, live && styles.listenTitleLive]}>{live ? "正在守听" : state === "error" ? "重新开始" : "开始监听"}</Text>
+              <Text style={[styles.listenMeta, live && styles.listenMetaLive]}>{live ? audio : "待命"}</Text>
+            </View>
           </View>
+        </Pressable>
 
-          <View style={styles.actionStack}>
-            <Pressable disabled={live} onPress={start} style={({ pressed }) => [styles.primaryAction, pressed && styles.pressed, live && styles.disabled]}>
-              <Ionicons color={colors.surface} name="play" size={22} />
-              <Text style={styles.primaryText}>开始监听</Text>
-            </Pressable>
-            <Pressable disabled={!live} onPress={stop} style={({ pressed }) => [styles.secondaryAction, pressed && styles.pressed, !live && styles.disabled]}>
-              <Ionicons color={colors.ink} name="stop" size={21} />
-              <Text style={styles.secondaryText}>停止</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={styles.nudgePanel}>
-          <View style={styles.nudgeHeader}>
-            <Text style={styles.panelLabel}>提醒状态</Text>
-            <Text style={styles.cooldown}>{cooldownSeconds ? `冷却 ${cooldownSeconds}s` : decisionProvider}</Text>
-          </View>
-          <Text style={styles.nudgeText}>{nudge}</Text>
-          <Text style={styles.nudgeMeta}>{reasonLabel[reason]}</Text>
+        <View style={styles.signalRail}>
+          {Array.from({ length: 12 }).map((_, index) => (
+            <View key={index} style={[styles.signalBar, index < activeBars && styles.signalBarOn, risk === "high" && index < activeBars && styles.signalBarHot, { height: 12 + (index % 4) * 10 }]} />
+          ))}
         </View>
       </View>
 
@@ -217,25 +207,23 @@ export default function ListeningScreen() {
           <Ionicons color={colors.muted} name="chatbubble-ellipses-outline" size={18} />
         </View>
         <Text style={[styles.transcript, !transcript && !partial && styles.empty]}>
-          {transcript || partial ? transcript : "开始后，转写会在这里合并成一段低强调文字。"}
+          {transcript || partial ? transcript : "等待转写"}
           {partial ? <Text style={styles.partial}> {partial}</Text> : null}
         </Text>
         {errorText ? <Text style={styles.error}>{errorText}</Text> : null}
       </View>
 
       <Modal transparent visible={alert.visible} animationType="fade" onRequestClose={() => setAlert(current => ({ ...current, visible: false }))}>
-        <View style={styles.alertBackdrop}>
-          <View style={styles.alertBox}>
-            <View style={styles.alertIcon}>
-              <Ionicons color={colors.surface} name="notifications" size={24} />
-            </View>
-            <Text style={styles.alertTitle}>{riskLabel[alert.risk]}</Text>
-            <Text style={styles.alertText}>{alert.text}</Text>
-            <Text style={styles.alertMeta}>{reasonLabel[alert.reason]} · {cooldownSeconds ? `冷却 ${cooldownSeconds}s` : "可以继续观察"}</Text>
-            <Pressable onPress={() => setAlert(current => ({ ...current, visible: false }))} style={({ pressed }) => [styles.dismiss, pressed && styles.pressed]}>
-              <Text style={styles.dismissText}>我知道了</Text>
-            </Pressable>
+        <View style={[styles.alertScreen, alert.risk === "high" && styles.alertScreenHigh]}>
+          <View style={styles.alertMark}>
+            <Ionicons color={colors.surface} name="hand-left-outline" size={34} />
           </View>
+          <Text style={styles.alertTitle}>先停一下</Text>
+          <Text style={styles.alertText}>{alert.text || "语气放轻一点。"}</Text>
+          <Pressable onPress={() => setAlert(current => ({ ...current, visible: false }))} style={({ pressed }) => [styles.dismiss, pressed && styles.pressed]}>
+            <Ionicons color={colors.ink} name="checkmark" size={20} />
+            <Text style={styles.dismissText}>我知道了</Text>
+          </Pressable>
         </View>
       </Modal>
     </Screen>
@@ -243,41 +231,51 @@ export default function ListeningScreen() {
 }
 
 const styles = StyleSheet.create({
-  monitor: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 8, borderWidth: 1, gap: 18, padding: 16 },
-  statusRail: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  controlDeck: { alignItems: "stretch", flexDirection: "row", gap: 14 },
-  listenOrb: { alignItems: "center", aspectRatio: 1, backgroundColor: colors.leaf, borderRadius: 999, flex: 1, justifyContent: "center", minWidth: 142, padding: 14 },
-  listenOrbLive: { backgroundColor: colors.moss },
-  listenOrbWarn: { backgroundColor: colors.clay },
-  orbTitle: { color: colors.ink, fontFamily: font, fontSize: 28, fontWeight: "800", letterSpacing: 0, marginTop: 8 },
-  orbTitleLive: { color: colors.surface },
-  orbMeta: { color: colors.muted, fontFamily: font, fontSize: 13, fontWeight: "800", marginTop: 4 },
-  orbMetaLive: { color: colors.leaf },
-  actionStack: { flex: 1, gap: 10, justifyContent: "center", minWidth: 130 },
-  primaryAction: { alignItems: "center", backgroundColor: colors.moss, borderRadius: 8, flexDirection: "row", gap: 8, justifyContent: "center", minHeight: 58, paddingHorizontal: 12 },
-  secondaryAction: { alignItems: "center", backgroundColor: colors.quiet, borderColor: colors.line, borderRadius: 8, borderWidth: 1, flexDirection: "row", gap: 8, justifyContent: "center", minHeight: 52, paddingHorizontal: 12 },
-  disabled: { opacity: 0.42 },
+  header: { alignItems: "center", flexDirection: "row", gap: 14, justifyContent: "space-between" },
+  kicker: { color: colors.moss, fontFamily: font, fontSize: 13, fontWeight: "800", letterSpacing: 0 },
+  title: { color: colors.ink, fontFamily: font, fontSize: 30, fontWeight: "800", letterSpacing: 0, marginTop: 2 },
+  connectionBadge: { alignItems: "center", backgroundColor: "rgba(255,253,247,0.72)", borderColor: colors.line, borderRadius: 999, borderWidth: 1, flexDirection: "row", gap: 7, paddingHorizontal: 10, paddingVertical: 7 },
+  connectionDot: { borderRadius: 99, height: 7, width: 7 },
+  dotIdle: { backgroundColor: colors.muted },
+  dotLive: { backgroundColor: colors.amber },
+  dotOk: { backgroundColor: colors.blue },
+  dotMock: { backgroundColor: colors.clay },
+  connectionText: { color: colors.muted, fontFamily: font, fontSize: 12, fontWeight: "800" },
+  monitor: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 8, borderWidth: 1, gap: 18, minHeight: 430, overflow: "hidden", padding: 18 },
+  monitorLive: { backgroundColor: "#F1F6E9", borderColor: colors.moss },
+  monitorRisk: { backgroundColor: "#FAF1E4", borderColor: colors.amber },
+  monitorError: { backgroundColor: "#F7E8E2", borderColor: colors.clay },
+  monitorTop: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", width: "100%" },
+  monitorLabel: { color: colors.ink, fontFamily: font, fontSize: 15, fontWeight: "800" },
+  monitorMeta: { color: colors.muted, fontFamily: font, fontSize: 13, fontWeight: "800" },
+  listenButton: { alignItems: "center", justifyContent: "center", maxWidth: 360, width: "100%" },
+  ringStage: { alignItems: "center", aspectRatio: 1, justifyContent: "center", maxWidth: 320, minWidth: 230, width: "82%" },
+  outerRing: { backgroundColor: colors.leaf, borderRadius: 999, height: "94%", position: "absolute", width: "94%" },
+  outerRingLive: { backgroundColor: colors.moss },
+  innerRing: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.leaf, borderRadius: 999, borderWidth: 18, gap: 7, height: "76%", justifyContent: "center", width: "76%" },
+  innerRingLive: { backgroundColor: colors.moss, borderColor: "#DDE8C9" },
+  innerRingError: { backgroundColor: colors.clay, borderColor: "#F2DDC3" },
+  listenTitle: { color: colors.ink, fontFamily: font, fontSize: 30, fontWeight: "800", letterSpacing: 0 },
+  listenTitleLive: { color: colors.surface },
+  listenMeta: { color: colors.muted, fontFamily: font, fontSize: 13, fontWeight: "800" },
+  listenMetaLive: { color: colors.leaf },
+  signalRail: { alignItems: "center", flexDirection: "row", gap: 6, height: 54, justifyContent: "center", width: "100%" },
+  signalBar: { backgroundColor: "#DFD9CA", borderRadius: 99, width: 9 },
+  signalBarOn: { backgroundColor: colors.moss },
+  signalBarHot: { backgroundColor: colors.clay },
   pressed: { transform: [{ scale: 0.98 }] },
-  primaryText: { color: colors.surface, fontFamily: font, fontSize: 16, fontWeight: "800" },
-  secondaryText: { color: colors.ink, fontFamily: font, fontSize: 16, fontWeight: "800" },
-  nudgePanel: { backgroundColor: colors.quiet, borderRadius: 8, gap: 8, padding: 14 },
-  nudgeHeader: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", gap: 10 },
   panelLabel: { color: colors.ink, fontFamily: font, fontSize: 13, fontWeight: "800" },
-  cooldown: { color: colors.muted, fontFamily: font, fontSize: 12, fontWeight: "800" },
-  nudgeText: { color: colors.ink, fontFamily: font, fontSize: 22, fontWeight: "800", lineHeight: 30 },
-  nudgeMeta: { color: colors.muted, fontFamily: font, fontSize: 13, fontWeight: "700" },
   transcriptPanel: { backgroundColor: "#F8F6EF", borderColor: colors.line, borderRadius: 8, borderWidth: 1, gap: 10, padding: 16 },
   transcriptHeader: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
   transcript: { color: colors.muted, fontFamily: font, fontSize: 16, lineHeight: 27, minHeight: 132 },
   partial: { color: colors.ink, fontWeight: "700" },
   empty: { color: colors.muted },
   error: { color: colors.clay, fontFamily: font, fontSize: 13, fontWeight: "800", lineHeight: 20 },
-  alertBackdrop: { alignItems: "center", backgroundColor: "rgba(37,49,47,0.36)", flex: 1, justifyContent: "center", padding: 22 },
-  alertBox: { alignItems: "center", backgroundColor: colors.surface, borderRadius: 8, gap: 10, maxWidth: 420, padding: 22, width: "100%" },
-  alertIcon: { alignItems: "center", backgroundColor: colors.clay, borderRadius: 999, height: 50, justifyContent: "center", width: 50 },
-  alertTitle: { color: colors.clay, fontFamily: font, fontSize: 17, fontWeight: "800" },
-  alertText: { color: colors.ink, fontFamily: font, fontSize: 28, fontWeight: "800", lineHeight: 36, textAlign: "center" },
-  alertMeta: { color: colors.muted, fontFamily: font, fontSize: 13, fontWeight: "700" },
-  dismiss: { backgroundColor: colors.ink, borderRadius: 8, marginTop: 8, minWidth: 132, paddingHorizontal: 18, paddingVertical: 13 },
-  dismissText: { color: colors.surface, fontFamily: font, fontSize: 15, fontWeight: "800", textAlign: "center" }
+  alertScreen: { alignItems: "center", backgroundColor: colors.clay, flex: 1, gap: 18, justifyContent: "center", padding: 28 },
+  alertScreenHigh: { backgroundColor: "#9F574F" },
+  alertMark: { alignItems: "center", backgroundColor: "rgba(255,253,247,0.22)", borderColor: "rgba(255,253,247,0.42)", borderRadius: 999, borderWidth: 1, height: 78, justifyContent: "center", width: 78 },
+  alertTitle: { color: colors.surface, fontFamily: font, fontSize: 22, fontWeight: "800", letterSpacing: 0 },
+  alertText: { color: colors.surface, fontFamily: font, fontSize: 38, fontWeight: "800", letterSpacing: 0, lineHeight: 48, maxWidth: 460, textAlign: "center" },
+  dismiss: { alignItems: "center", backgroundColor: colors.surface, borderRadius: 8, flexDirection: "row", gap: 8, marginTop: 10, minWidth: 144, paddingHorizontal: 18, paddingVertical: 14 },
+  dismissText: { color: colors.ink, fontFamily: font, fontSize: 16, fontWeight: "800", textAlign: "center" }
 });

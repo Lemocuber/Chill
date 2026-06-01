@@ -15,23 +15,33 @@ export default function SettingsScreen() {
     getBackendHealth().then(setHealth);
   }, []);
 
+  const repeatSuppression = health ? `${Math.round(health.alertCooldownMs / 1000)} 秒` : "后端返回后显示";
+
   return (
     <Screen>
-      <PageTitle title="调试设置" subtitle="MVP 默认保留调试数据，便于检查 ASR、决策和提醒链路。" />
+      <PageTitle title="调试设置" subtitle="后端、提供商和本地留存状态集中放在这里，不占用监听主屏。" />
       <Card>
         <View style={styles.headerRow}>
           <Text style={styles.sectionTitle}>后端连接</Text>
           <StatusPill label={health?.ok ? "在线" : "未连接"} tone={health?.ok ? "ok" : "idle"} />
         </View>
         <InfoRow icon="server-outline" label="地址" value={backendUrl} />
+        <InfoRow icon="pulse-outline" label="模式" value={health?.mode === "provider" ? "真实提供商" : health?.mode === "mock" ? "本机模拟" : "等待连接"} />
+        <InfoRow icon="time-outline" label="启动" value={health?.startedAt || "等待连接"} />
+      </Card>
+      <Card>
+        <Text style={styles.sectionTitle}>提供商状态</Text>
         <InfoRow icon="radio-outline" label="ASR" value={health?.qwen.enabled ? health.qwen.model : "模拟 ASR"} />
+        <InfoRow icon="speedometer-outline" label="采样率" value={health ? `${health.qwen.sampleRate} Hz` : "等待连接"} />
         <InfoRow icon="flash-outline" label="决策" value={health?.deepseek.enabled ? health.deepseek.model : "模拟决策"} />
+        <InfoRow icon="notifications-outline" label="提醒抑制" value={repeatSuppression} />
       </Card>
       <Card tone="quiet">
         <Text style={styles.sectionTitle}>Android 包与存储</Text>
         <InfoRow icon="cube-outline" label="包名" value="dev.lemoc.chill" />
         <InfoRow icon="folder-open-outline" label="移动端目录" value="/sdcard/Android/data/dev.lemoc.chill/files" />
         <InfoRow icon="desktop-outline" label="服务端目录" value={health?.debug.dataDir || "启动后由后端返回"} />
+        <InfoRow icon="archive-outline" label="本地留存" value={health?.debug.retention === "always_on" ? "MVP 调试默认开启" : "等待连接"} />
       </Card>
       <Card tone="leaf">
         <View style={styles.warning}>

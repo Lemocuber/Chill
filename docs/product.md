@@ -10,7 +10,7 @@ Chill is a Chinese-language mobile app that helps smooth tense family conversati
 - User-started recording while the app is visible.
 - Persistent Android notification keeps recording alive after the user leaves the app.
 - Realtime ASR through a local Node proxy on the same LAN.
-- Short neutral Chinese alerts using soft display, sound, and haptic cues.
+- Short neutral Chinese alerts using full-screen soft display, sound, and haptic cues.
 - Debug-first local retention of audio, transcripts, provider metadata, decision results, alerts, and timing data.
 
 ## Non-Goals
@@ -28,12 +28,12 @@ Chill is a Chinese-language mobile app that helps smooth tense family conversati
 1. Parent opens the app.
 2. Parent taps Start while the app is visible.
 3. App asks for microphone and notification permissions if needed.
-4. App starts recording, displays live status, and opens the LAN proxy connection.
+4. App starts recording, opens the LAN proxy connection, and shifts the main screen into an unmistakable monitoring surface.
 5. Android foreground service shows a persistent recording notification.
 6. Audio is streamed as PCM16 mono 16 kHz chunks to the local proxy.
 7. ASR produces partial and final Chinese transcript events plus Qwen emotion labels.
 8. Decision logic classifies the transcript, emotion, and recent context.
-9. On risk, the app gives a gentle nudge such as:
+9. On risk, the app takes over the screen with a gentle full-screen nudge such as:
    - "先停一下，换个说法。"
    - "语气放轻一点。"
    - "先听孩子说完。"
@@ -61,8 +61,12 @@ Chill is a Chinese-language mobile app that helps smooth tense family conversati
 - Nudges should be short, neutral, and non-judgmental.
 - Avoid blame, diagnosis, or parenting instruction.
 - Prefer "pause and soften" wording over "you are wrong" wording.
-- Alerts should be noticeable but gentle: soft sound, light haptic, and compact on-screen display.
+- Alerts should be noticeable but gentle: soft sound, light haptic, and a full-screen acknowledgeable display.
 - Alert copy should be easy to read at a glance and should not require the user to stop the conversation to parse it.
+- The monitor screen is monitoring-first: one purposeful listening control/surface, clear live state, and quiet transcript flow.
+- Keep decorative and instructional copy minimal on the main screen; avoid explanatory paragraphs.
+- Do not expose alert throttling or repeat-suppression as timers, technical state, or cooldown-style indicators in the user-facing monitor or alert.
+- Detailed backend, provider, storage, and debug status belongs in Settings/Debug, not as an always-on field on the monitor.
 
 ## Risk Constraints
 
