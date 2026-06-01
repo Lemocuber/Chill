@@ -57,7 +57,6 @@ export class MockChillPipeline implements ChillPipeline {
       alert: true,
       level: "soft",
       message: gentleNudges[0],
-      reason: "mock_escalation_signal",
       provider: "mock",
       latencyMs: 240,
       at: new Date().toISOString()
@@ -68,7 +67,6 @@ export class MockChillPipeline implements ChillPipeline {
       type: "alert",
       sessionId: this.sessionId,
       message: decision.message || "语气放轻一点。",
-      reason: decision.reason,
       level: decision.level,
       at: new Date().toISOString()
     });

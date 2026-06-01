@@ -39,7 +39,6 @@ const providerFallback = async (input: DecisionInput, startedAt: number, error: 
     alert: false,
     level: "none",
     message: null,
-    reason: "provider_error",
     provider: "deepseek",
     latencyMs: Date.now() - startedAt,
     at: new Date().toISOString()
@@ -54,7 +53,6 @@ const mockDecision = (input: DecisionInput, startedAt: number): DecisionResult =
     alert: risky,
     level: risky ? "soft" : "none",
     message: risky ? stableNudge(input.latest) : null,
-    reason: risky ? "mock_escalation_signal" : "no_escalation_signal",
     provider: "mock",
     latencyMs: Date.now() - startedAt,
     at: new Date().toISOString()
@@ -83,7 +81,6 @@ const normalizeDecision = (input: DecisionInput, raw: unknown, startedAt: number
     alert,
     level: alert ? level : "none",
     message,
-    reason: short(typeof parsed.reason === "string" ? parsed.reason : typeof parsed.reasonCode === "string" ? parsed.reasonCode : "", alert ? "escalation_signal" : "no_escalation_signal"),
     provider: "deepseek",
     latencyMs: Date.now() - startedAt,
     at: new Date().toISOString()
@@ -107,7 +104,7 @@ const parseDecisionJson = (content: string) => {
 const systemPrompt = `你是 Chill 的实时家庭对话提醒引擎。输入是正在进行的家庭对话转写，主要是父母对孩子说话。目标是在语气、措辞或互动方式升级到伤害之前，温和打断升级。
 
 只输出 JSON，不要 Markdown，不要解释。输出 schema 必须正好使用这些字段：
-{"alert": boolean, "level": "none" | "soft" | "urgent", "message": string | null, "reason": string}
+{"alert": boolean, "level": "none" | "soft" | "urgent", "message": string | null}
 
 规则：
 - alert=false 表示无需打断，level 必须是 "none"，message 必须是 null。
@@ -118,13 +115,13 @@ const systemPrompt = `你是 Chill 的实时家庭对话提醒引擎。输入是
 
 示例：
 用户输入 {"latest":"我们先把书包放好，等下再一起看作业。","context":"今天学校怎么样？"}
-输出 {"alert":false,"level":"none","message":null,"reason":"neutral_family_talk"}
+输出 {"alert":false,"level":"none","message":null}
 
 用户输入 {"latest":"你怎么这么笨，这么简单都不会？","context":"我不会这题。"}
-输出 {"alert":true,"level":"urgent","message":"先停一下，别伤人。","reason":"harsh_insult"}
+输出 {"alert":true,"level":"urgent","message":"先停一下，别伤人。"}
 
 用户输入 {"latest":"快点快点，别解释了，马上给我写完。","context":"我想说一下我的想法。"}
-输出 {"alert":true,"level":"soft","message":"慢一点，听他说完。","reason":"pressure_and_interruption"}`;
+输出 {"alert":true,"level":"soft","message":"慢一点，听他说完。"}`;
 
 const decisionMessages = (input: DecisionInput) => [
   { role: "system", content: systemPrompt },
@@ -148,7 +145,6 @@ const recordAlert = async (input: DecisionInput, decision: DecisionResult) => {
     decisionId: decision.id,
     level: decision.level,
     message: decision.message,
-    reason: decision.reason,
     at: decision.at
   });
 };

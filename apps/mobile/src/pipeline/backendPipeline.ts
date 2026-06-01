@@ -1,5 +1,5 @@
 import { decisionContextCharLimit, decisionTriggerEmotions } from "@chill/shared";
-import type { ChillEmotion, DecisionInput, PipelineEvent, TranscriptEvent } from "@chill/shared";
+import type { AlertLevel, ChillEmotion, DecisionInput, DecisionResult, PipelineEvent, TranscriptEvent } from "@chill/shared";
 import { createAudioCapture, type AudioCapture } from "@/audio/capture";
 import { asrWsUrl, backendUrl } from "@/lib/backend";
 import type { ChillPipeline, PipelineListener } from "./types";
@@ -11,6 +11,8 @@ const captureStopGraceMs = 1_500;
 const contextSeparator = "\n";
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+const levels = ["none", "soft", "urgent"] as const;
+const isLevel = (value: unknown): value is AlertLevel => levels.includes(value as AlertLevel);
 
 export class BackendChillPipeline implements ChillPipeline {
   private listeners = new Set<PipelineListener>();
@@ -181,7 +183,18 @@ export class BackendChillPipeline implements ChillPipeline {
       body: JSON.stringify(input)
     });
     if (!response.ok) return;
-    const decision = await response.json();
+    const raw = await response.json() as Partial<DecisionResult> & Record<string, unknown>;
+    const alert = raw.alert === true;
+    const decision: DecisionResult = {
+      id: typeof raw.id === "string" ? raw.id : id("decision"),
+      sessionId: typeof raw.sessionId === "string" ? raw.sessionId : this.sessionId,
+      alert,
+      level: alert ? (isLevel(raw.level) && raw.level !== "none" ? raw.level : "soft") : "none",
+      message: alert && typeof raw.message === "string" ? raw.message : null,
+      provider: raw.provider === "deepseek" ? "deepseek" : "mock",
+      latencyMs: typeof raw.latencyMs === "number" ? raw.latencyMs : 0,
+      at: typeof raw.at === "string" ? raw.at : new Date().toISOString()
+    };
     this.emit({ type: "decision", decision });
     if (decision.alert && decision.message) {
       this.emit({
@@ -189,7 +202,6 @@ export class BackendChillPipeline implements ChillPipeline {
         type: "alert",
         sessionId: this.sessionId,
         message: decision.message,
-        reason: decision.reason,
         level: decision.level,
         at: new Date().toISOString()
       });

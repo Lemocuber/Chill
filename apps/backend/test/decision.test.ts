@@ -11,7 +11,7 @@ const input: DecisionInput = {
 };
 
 describe("decision normalization", () => {
-  it("normalizes the minimal alert schema", () => {
+  it("normalizes the minimal alert schema and ignores legacy reason fields", () => {
     const decision = normalizeDecisionForTest(input, {
       alert: true,
       level: "urgent",
@@ -22,7 +22,7 @@ describe("decision normalization", () => {
     assert.equal(decision.alert, true);
     assert.equal(decision.level, "urgent");
     assert.equal(decision.message, "先停一下，别伤人。");
-    assert.equal(decision.reason, "harsh_insult");
+    assert.equal("reason" in decision, false);
   });
 
   it("forces message null and level none when alert is false", () => {
@@ -49,7 +49,7 @@ describe("decision normalization", () => {
     assert.equal(decision.alert, true);
     assert.equal(decision.level, "urgent");
     assert.equal(decision.message, "慢一点，听他说完。");
-    assert.equal(decision.reason, "pressure");
+    assert.equal("reason" in decision, false);
   });
 
   it("sends only latest and string context to the LLM user payload", () => {
@@ -63,5 +63,12 @@ describe("decision normalization", () => {
     assert.equal("recentContext" in payload, false);
     assert.equal("qwenEmotion" in payload, false);
     assert.equal("latencyBudgetMs" in payload, false);
+  });
+
+  it("asks the LLM for only alert, level, and message", () => {
+    const system = decisionMessagesForTest(input)[0].content;
+
+    assert.match(system, /\{"alert": boolean, "level": "none" \| "soft" \| "urgent", "message": string \| null\}/);
+    assert.doesNotMatch(system, /"reason"/);
   });
 });

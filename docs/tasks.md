@@ -6,7 +6,7 @@
 - [x] Choose Expo SDK baseline: Expo 56 with `expo-audio`; `expo-av` is not used.
 - [x] Document initial Android permissions in `apps/mobile/app.json`.
 - [x] Decide session id and debug file naming format: `session_<timestamp>_<hex>` with JSONL files under `sessions/<sessionId>/`.
-- [x] Define the simplified decision JSON schema in the backend decision boundary: `alert`, `level`, `message`, `reason`.
+- [x] Define the simplified decision JSON schema in the backend decision boundary: `alert`, `level`, `message`.
 - [x] Confirm DeepSeek request parameters for `deepseek-v4-flash` with `thinking: { "type": "disabled" }`.
 
 ## Phase 1: App Scaffold
@@ -58,7 +58,7 @@
 - [x] Keep Qwen emotion out of the LLM prompt payload.
 - [x] Call DeepSeek `deepseek-v4-flash` through the backend boundary when configured.
 - [x] Disable thinking for low-latency classification.
-- [x] Parse structured `alert`, `level`, `message`, and `reason` output.
+- [x] Parse structured `alert`, `level`, and `message` output.
 - [x] Remove hard cooldown suppression from the MVP decision path so alerting follows the model decision.
 - [x] Store emitted alert events as session JSONL.
 - [x] Store sanitized decision requests and raw provider responses as session JSONL.

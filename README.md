@@ -80,7 +80,7 @@ Useful scripts:
 - `npm run verify`: typecheck plus lint scripts.
 
 Provider keys stay server-side in `.env`. The app/browser never calls Qwen or DeepSeek directly. Without `DASHSCOPE_API_KEY`, the backend uses mock ASR. Without `DEEPSEEK_API_KEY`, the decision endpoint uses deterministic mock classification.
-Decision output uses the minimal `alert`, `level`, `message`, `reason` schema. DeepSeek request messages are stored without secrets in `decision-requests.jsonl`, raw provider content/status/latency in `decision-raw-responses.jsonl`, normalized decisions in `decisions.jsonl`, and displayed alerts in `alerts.jsonl`.
+Decision output uses the minimal `alert`, `level`, `message` schema. DeepSeek request messages are stored without secrets in `decision-requests.jsonl`, raw provider content/status/latency in `decision-raw-responses.jsonl`, normalized decisions in `decisions.jsonl`, and displayed alerts in `alerts.jsonl`. Raw provider content may contain extra fields from older prompts, but normalized decisions and alerts do not retain `reason`.
 
 ## Docs
 

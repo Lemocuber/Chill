@@ -52,7 +52,7 @@ Chill should be built as a React Native + Expo app with a local Node backend pro
 - The system prompt describes an ongoing family conversation, mainly parent-to-child, and asks for gentle interruption before harm.
 - Use few-shot examples covering neutral family talk, harsh insults/profanity, and pressure/interruption.
 - Disable thinking for low-latency alert decisions unless tests show accuracy requires it.
-- Return only JSON using the minimal decision contract: `alert: boolean`, `level: "none" | "soft" | "urgent"`, `message: string | null`, `reason: string`.
+- Return only JSON using the minimal decision contract: `alert: boolean`, `level: "none" | "soft" | "urgent"`, `message: string | null`.
 - Allow the model to generate short Chinese alert text; do not constrain output to a fixed nudge enum.
 - DeepSeek request schema:
   - `messages[0]`: system prompt with decision rules and examples.
@@ -66,6 +66,7 @@ Chill should be built as a React Native + Expo app with a local Node backend pro
   - `decisions.jsonl`
 - Use deterministic local guardrails around the model result:
   - Parse JSON and coerce legacy/provider-shaped fields into the minimal schema.
+  - Tolerate legacy `reason`/`reasonCode` fields in raw responses, but do not persist them in normalized decisions or alerts.
   - Clamp invalid levels.
   - Force `message: null` and `level: "none"` when `alert` is false.
   - Suppress empty or non-negative ASR finals before spending a decision call.

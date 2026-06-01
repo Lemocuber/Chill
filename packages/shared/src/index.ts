@@ -60,7 +60,6 @@ export type DecisionResult = {
   alert: boolean;
   level: AlertLevel;
   message: string | null;
-  reason: string;
   provider: "mock" | "deepseek";
   latencyMs: number;
   at: string;
@@ -71,7 +70,6 @@ export type AlertEvent = {
   type: "alert";
   sessionId: string;
   message: string;
-  reason: string;
   level: AlertLevel;
   at: string;
 };
