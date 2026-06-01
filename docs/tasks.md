@@ -72,8 +72,6 @@
 
 - [x] Build foreground browser UI for transcript display and nudge display.
 - [x] Fit the main monitor into a single app-like screen on desktop web and mobile-sized web, with provider/debug details kept in Settings.
-- [x] Keep monitor transcript in a contained auto-scrolling region without ellipsis truncation.
-- [x] Keep calendar month grid in a one-screen layout with selected-day detail as a second-level overlay.
 - [x] Use the same Node proxy boundary as the app.
 - [x] Implement real web microphone capture to the same Node proxy boundary.
 - [ ] Validate ASR audio formatting and provider event handling with real Qwen credentials.

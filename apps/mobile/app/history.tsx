@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { DailySummary } from "@chill/shared";
 import { PageTitle, Screen } from "@/components/Screen";
 import { demoHistory } from "@/data/demoHistory";
@@ -43,12 +43,9 @@ const generatedSummary = (date: Date): DailySummary | undefined => {
 
 export default function HistoryScreen() {
   const today = useMemo(() => new Date(), []);
-  const { width } = useWindowDimensions();
   const todayIso = isoDate(today);
   const [selectedIso, setSelectedIso] = useState(todayIso);
-  const [detailOpen, setDetailOpen] = useState(false);
   const monthStart = useMemo(() => new Date(today.getFullYear(), today.getMonth(), 1), [today]);
-  const desktop = width >= 820;
 
   const summaries = useMemo(() => {
     const map = new Map(demoHistory.map(item => [item.date, item]));
@@ -77,7 +74,7 @@ export default function HistoryScreen() {
   const avg = monthSummaries.length ? Math.round((monthSummaries.reduce((sum, item) => sum + item.rating, 0) / monthSummaries.length) * 10) / 10 : 0;
 
   return (
-    <Screen scroll={false} contentStyle={[styles.screenContent, desktop && styles.screenContentDesktop]}>
+    <Screen>
       <PageTitle title="日历回顾" subtitle="按月查看每天的平稳度、提醒和会话数量。" />
 
       <View style={styles.monthPanel}>
@@ -104,10 +101,7 @@ export default function HistoryScreen() {
             return (
               <Pressable
                 key={cell.iso}
-                onPress={() => {
-                  setSelectedIso(cell.iso);
-                  setDetailOpen(true);
-                }}
+                onPress={() => setSelectedIso(cell.iso)}
                 style={({ pressed }) => [
                   styles.dayCell,
                   !cell.inMonth && styles.outsideCell,
@@ -133,37 +127,30 @@ export default function HistoryScreen() {
         </View>
       </View>
 
-      <Modal transparent visible={detailOpen} animationType="fade" onRequestClose={() => setDetailOpen(false)}>
-        <Pressable style={styles.scrim} onPress={() => setDetailOpen(false)}>
-          <Pressable style={[styles.detailPanel, desktop && styles.detailPanelDesktop]} onPress={event => event.stopPropagation()}>
-            <View style={styles.detailHeader}>
-              <View>
-                <Text style={styles.detailDate}>{selected?.label || selectedIso}</Text>
-                <Text style={styles.detailMeta}>{selectedIso}</Text>
-              </View>
-              <Pressable onPress={() => setDetailOpen(false)} style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}>
-                <Ionicons color={colors.ink} name="close" size={20} />
-              </Pressable>
+      <View style={styles.detailPanel}>
+        <View style={styles.detailHeader}>
+          <View>
+            <Text style={styles.detailDate}>{selected?.label || selectedIso}</Text>
+            <Text style={styles.detailMeta}>{selectedIso}</Text>
+          </View>
+          <View style={styles.rating}>
+            {Array.from({ length: 5 }).map((_, index) => (
+              <Ionicons key={index} color={selected && index < selected.rating ? colors.amber : colors.line} name="leaf" size={18} />
+            ))}
+          </View>
+        </View>
+        {selected ? (
+          <>
+            <View style={styles.metrics}>
+              <Metric icon="chatbubbles-outline" text={`${selected.sessions} 次会话`} />
+              <Metric icon="notifications-outline" text={`${selected.nudges} 次提醒`} />
             </View>
-            <View style={styles.rating}>
-              {Array.from({ length: 5 }).map((_, index) => (
-                <Ionicons key={index} color={selected && index < selected.rating ? colors.amber : colors.line} name="leaf" size={18} />
-              ))}
-            </View>
-            {selected ? (
-              <>
-                <View style={styles.metrics}>
-                  <Metric icon="chatbubbles-outline" text={`${selected.sessions} 次会话`} />
-                  <Metric icon="notifications-outline" text={`${selected.nudges} 次提醒`} />
-                </View>
-                <Text style={styles.note}>{selected.note}</Text>
-              </>
-            ) : (
-              <Text style={styles.note}>这一天还没有记录。</Text>
-            )}
-          </Pressable>
-        </Pressable>
-      </Modal>
+            <Text style={styles.note}>{selected.note}</Text>
+          </>
+        ) : (
+          <Text style={styles.note}>这一天还没有记录。</Text>
+        )}
+      </View>
     </Screen>
   );
 }
@@ -178,9 +165,7 @@ function Metric({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: st
 }
 
 const styles = StyleSheet.create({
-  screenContent: { flex: 1, gap: 10, padding: 14, paddingBottom: 14 },
-  screenContentDesktop: { alignSelf: "center", maxWidth: 920, width: "100%" },
-  monthPanel: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 8, borderWidth: 1, flex: 1, gap: 10, minHeight: 0, padding: 12 },
+  monthPanel: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 8, borderWidth: 1, gap: 14, padding: 14 },
   monthHeader: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", gap: 12 },
   monthTitle: { color: colors.ink, fontFamily: font, fontSize: 24, fontWeight: "800", letterSpacing: 0 },
   monthMeta: { color: colors.muted, fontFamily: font, fontSize: 13, fontWeight: "700", marginTop: 3 },
@@ -189,7 +174,7 @@ const styles = StyleSheet.create({
   weekRow: { flexDirection: "row" },
   weekday: { color: colors.muted, flex: 1, fontFamily: font, fontSize: 12, fontWeight: "800", textAlign: "center" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 0 },
-  dayCell: { alignItems: "center", aspectRatio: 1.45, borderColor: colors.line, borderRadius: 8, borderWidth: 1, justifyContent: "space-between", margin: "0.55%", padding: 7, position: "relative", width: "13.18%" },
+  dayCell: { alignItems: "center", aspectRatio: 0.88, borderColor: colors.line, borderRadius: 8, borderWidth: 1, justifyContent: "space-between", margin: "0.55%", padding: 7, position: "relative", width: "13.18%" },
   outsideCell: { backgroundColor: "#F0ECE1", opacity: 0.48 },
   selectedCell: { backgroundColor: colors.ink, borderColor: colors.ink },
   todayCell: { borderColor: colors.clay, borderWidth: 2 },
@@ -202,14 +187,11 @@ const styles = StyleSheet.create({
   markerOff: { backgroundColor: colors.line },
   blankMarker: { height: 4 },
   nudgeDot: { backgroundColor: colors.clay, borderColor: colors.surface, borderRadius: 99, borderWidth: 1, height: 8, position: "absolute", right: 6, top: 6, width: 8 },
-  scrim: { alignItems: "stretch", backgroundColor: "rgba(37,49,47,0.32)", flex: 1, justifyContent: "flex-end", padding: 14 },
   detailPanel: { backgroundColor: colors.quiet, borderColor: colors.line, borderRadius: 8, borderWidth: 1, gap: 12, padding: 16 },
-  detailPanelDesktop: { alignSelf: "flex-end", maxWidth: 360, width: "100%" },
   detailHeader: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", gap: 12 },
   detailDate: { color: colors.ink, fontFamily: font, fontSize: 22, fontWeight: "800" },
   detailMeta: { color: colors.muted, fontFamily: font, fontSize: 13, fontWeight: "700", marginTop: 3 },
   rating: { flexDirection: "row", gap: 3 },
-  closeButton: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 8, borderWidth: 1, height: 38, justifyContent: "center", width: 38 },
   metrics: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   metric: { alignItems: "center", backgroundColor: colors.surface, borderRadius: 8, flexDirection: "row", gap: 7, paddingHorizontal: 10, paddingVertical: 8 },
   metricText: { color: colors.ink, fontFamily: font, fontSize: 13, fontWeight: "800" },

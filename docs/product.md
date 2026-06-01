@@ -64,12 +64,10 @@ Chill is a Chinese-language mobile app that helps smooth tense family conversati
 - Alerts should be noticeable but gentle: soft sound, light haptic, and a full-screen acknowledgeable display.
 - Alert copy should be easy to read at a glance and should not require the user to stop the conversation to parse it.
 - The monitor screen is monitoring-first: one purposeful listening control/surface, clear live state, and quiet transcript flow.
-- Transcript text should append continuously inside a contained auto-scrolling region and must not be truncated with ellipses.
 - The monitor target is a single app-like screen on desktop web and mobile-sized web; page scroll should not be the primary listening experience.
 - Keep decorative and instructional copy minimal on the main screen; avoid explanatory paragraphs.
 - Do not expose alert throttling or repeat-suppression as timers, technical state, or cooldown-style indicators in the user-facing monitor or alert.
 - Detailed backend, provider, storage, and debug status belongs in Settings/Debug, not as an always-on field on the monitor.
-- Calendar history keeps the month grid as the primary one-screen view; selected-day detail is a second-level overlay/drawer/popover interaction, not a full card below the calendar.
 - Stop/resume must be reliable: Stop always leaves the monitor in idle/stopped after backend final, close, timeout, or error, and the next Start creates a fresh session.
 
 ## Risk Constraints
