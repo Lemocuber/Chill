@@ -28,6 +28,7 @@
 - [x] Forward binary PCM chunks as Qwen `input_audio_buffer.append` events.
 - [x] Normalize Qwen partial/final transcript events into app events.
 - [x] Implement Stop by sending `session.finish` and delaying close for final events.
+- [x] Bound Stop settlement in the client so backend close, final session event, timeout, or provider error cannot leave the monitor in `收尾中`.
 - [x] Add redacted lifecycle logging and JSONL debug storage.
 
 ## Phase 3: Audio Capture
@@ -68,6 +69,7 @@
 ## Phase 6: Web Harness
 
 - [x] Build foreground browser UI for transcript display and nudge display.
+- [x] Fit the main monitor into a single app-like screen on desktop web and mobile-sized web, with provider/debug details kept in Settings.
 - [x] Use the same Node proxy boundary as the app.
 - [x] Implement real web microphone capture to the same Node proxy boundary.
 - [ ] Validate ASR audio formatting and provider event handling with real Qwen credentials.
@@ -80,6 +82,7 @@
 - [ ] Validate Qwen ASR partial and final transcript handling with Mandarin speech.
 - [ ] Validate Qwen emotion capture and storage.
 - [ ] Validate Stop drains final ASR events before socket close.
+- [ ] Validate Stop settles to idle/stopped after backend final, close, timeout, and provider error, and that Resume/Start opens a fresh session.
 - [ ] Validate debug files are created under `/sdcard/Android/data/<package>/files`.
 - [ ] Validate app backgrounded with notification visible.
 - [ ] Validate screen off while recording.
@@ -96,6 +99,7 @@
 - Foreground service persistence, notification permission flow, screen-off behavior, and debug audio files under Android app external storage remain deferred validation work.
 - Web microphone capture is available for foreground provider testing without Android; backend debug artifacts include raw `audio/input.pcm` and JSONL events.
 - Main monitor should stay focused on listening state and quiet transcript flow; backend/provider details live in the Debug tab.
+- Visible `收尾中` is bounded by client timeout; timeout/error details should remain subtle and non-blocking rather than becoming the permanent main state.
 
 ## Open Questions
 

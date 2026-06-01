@@ -40,4 +40,12 @@ describe("Qwen realtime lifecycle decisions", () => {
     assert.equal(decision.sendError, false);
     assert.equal(decision.reason, "timeout_without_speech");
   });
+
+  it("marks stop timeout during active speech as a bounded provider finish failure", () => {
+    const decision = qwenFinishTimeoutDecision({ ...base, finishRequested: true, activitySeen: true });
+
+    assert.equal(decision.sendError, true);
+    assert.equal(decision.closeCode, 1011);
+    assert.equal(decision.reason, "timeout_before_final_transcript");
+  });
 });

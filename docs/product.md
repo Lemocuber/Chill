@@ -64,9 +64,11 @@ Chill is a Chinese-language mobile app that helps smooth tense family conversati
 - Alerts should be noticeable but gentle: soft sound, light haptic, and a full-screen acknowledgeable display.
 - Alert copy should be easy to read at a glance and should not require the user to stop the conversation to parse it.
 - The monitor screen is monitoring-first: one purposeful listening control/surface, clear live state, and quiet transcript flow.
+- The monitor target is a single app-like screen on desktop web and mobile-sized web; page scroll should not be the primary listening experience.
 - Keep decorative and instructional copy minimal on the main screen; avoid explanatory paragraphs.
 - Do not expose alert throttling or repeat-suppression as timers, technical state, or cooldown-style indicators in the user-facing monitor or alert.
 - Detailed backend, provider, storage, and debug status belongs in Settings/Debug, not as an always-on field on the monitor.
+- Stop/resume must be reliable: Stop always leaves the monitor in idle/stopped after backend final, close, timeout, or error, and the next Start creates a fresh session.
 
 ## Risk Constraints
 
@@ -74,6 +76,7 @@ Chill is a Chinese-language mobile app that helps smooth tense family conversati
 - Android background behavior must use a foreground service and persistent notification.
 - Web testing does not validate Android background recording.
 - The app must degrade clearly when permissions, battery policy, network, or foreground service setup fails.
+- Provider finish can be slow or incomplete; the client must bound the visible finishing state and show only a short non-blocking status when a finish timeout occurs.
 - Classification can be wrong; alerts must be framed as suggestions, not judgments.
 - Local LAN proxy is an MVP boundary, not a production security model.
 - Provider APIs, model behavior, and Android OEM background policies can change and must be revalidated during implementation.
