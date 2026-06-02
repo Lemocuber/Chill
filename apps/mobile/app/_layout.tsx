@@ -19,7 +19,7 @@ export default function Layout() {
             tabBarActiveTintColor: colors.ink,
             tabBarInactiveTintColor: colors.muted,
             tabBarStyle: styles.tabBar,
-            tabBarLabelStyle: styles.tabBarLabel
+            tabBarShowLabel: false
           }}
         >
           <Tabs.Screen
@@ -55,6 +55,5 @@ const styles = StyleSheet.create({
   appFrame: { width: "100%" },
   appFrameFull: { flex: 1 },
   appFrameLandscapeWeb: { borderColor: colors.line, borderRadius: 18, borderWidth: 1, overflow: "hidden" },
-  tabBar: { borderTopColor: colors.line, backgroundColor: colors.surface, height: 68, paddingBottom: 10, paddingTop: 8 },
-  tabBarLabel: { fontSize: 12, fontWeight: "700" }
+  tabBar: { borderTopColor: colors.line, backgroundColor: colors.surface, height: 68, paddingBottom: 10, paddingTop: 8 }
 });
