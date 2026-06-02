@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, Vibration, View } from "react-native";
+import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vibration, View } from "react-native";
 import type { AlertLevel, ChillEmotion, PipelineEvent, SessionState } from "@chill/shared";
 import { Screen } from "@/components/Screen";
 import { createPipeline, type ChillPipeline } from "@/pipeline";
@@ -56,6 +56,7 @@ export default function ListeningScreen() {
   const pipeline = useRef<ChillPipeline | null>(null);
   const unsubscribe = useRef<(() => void) | null>(null);
   const stateRef = useRef<SessionState>("idle");
+  const transcriptScroll = useRef<ScrollView | null>(null);
   const pulse = useRef(new Animated.Value(0)).current;
   const { height, width } = useWindowDimensions();
   const [state, setState] = useState<SessionState>("idle");
@@ -72,7 +73,6 @@ export default function ListeningScreen() {
   });
 
   const compact = height < 720 || width < 430;
-  const desktop = width >= 900;
   const finishing = state === "finishing";
   const active = state === "listening" || state === "connecting";
   const live = active || finishing;
@@ -189,30 +189,38 @@ export default function ListeningScreen() {
   };
 
   return (
-    <Screen scroll={false} contentStyle={[styles.screenContent, desktop && styles.screenContentDesktop]}>
+    <Screen scroll={false} contentStyle={styles.screenContent}>
       <View style={styles.appShell}>
-        <View style={styles.header}>
-          <Text style={styles.title}>监听</Text>
-          <View style={[styles.statePill, live && styles.statePillLive, level !== "none" && styles.statePillRisk, state === "error" && styles.statePillError]}>
-            <Text style={[styles.statePillText, (live || level !== "none" || state === "error") && styles.statePillTextActive]}>{stateLabel}</Text>
+        <Pressable
+          disabled={finishing}
+          onPress={active ? stop : start}
+          style={({ pressed }) => [
+            styles.monitor,
+            live && styles.monitorLive,
+            level !== "none" && styles.monitorRisk,
+            state === "error" && styles.monitorError,
+            compact && styles.monitorCompact,
+            pressed && !finishing && styles.pressed,
+            finishing && styles.disabled
+          ]}
+        >
+          <View style={styles.monitorHeader}>
+            <Text style={styles.title}>监听</Text>
+            <View style={[styles.statePill, live && styles.statePillLive, level !== "none" && styles.statePillRisk, state === "error" && styles.statePillError]}>
+              <Text style={[styles.statePillText, (live || level !== "none" || state === "error") && styles.statePillTextActive]}>{stateLabel}</Text>
+            </View>
           </View>
-        </View>
 
-        <View style={[styles.monitor, live && styles.monitorLive, level !== "none" && styles.monitorRisk, state === "error" && styles.monitorError, compact && styles.monitorCompact]}>
-          <Pressable
-            disabled={finishing}
-            onPress={active ? stop : start}
-            style={({ pressed }) => [styles.listenButton, compact && styles.listenButtonCompact, pressed && !finishing && styles.pressed, finishing && styles.disabled]}
-          >
-            <View style={[styles.ringStage, compact && styles.ringStageCompact, desktop && styles.ringStageDesktop]}>
+          <View style={[styles.listenTarget, compact && styles.listenTargetCompact]}>
+            <View style={[styles.ringStage, compact && styles.ringStageCompact]}>
               <Animated.View style={[styles.outerRing, live && styles.outerRingLive, { opacity: ringOpacity, transform: [{ scale: ringScale }] }]} />
               <View style={[styles.innerRing, live && styles.innerRingLive, state === "error" && styles.innerRingError]}>
                 <Ionicons color={live || state === "error" ? colors.surface : colors.moss} name={mainIcon} size={compact ? 28 : 34} />
                 <Text style={[styles.listenTitle, compact && styles.listenTitleCompact, (live || state === "error") && styles.listenTitleLive]}>{actionLabel}</Text>
-                <Text style={[styles.listenMeta, (live || state === "error") && styles.listenMetaLive]}>{finishing ? "请稍候" : active ? audio : "轻触"}</Text>
               </View>
             </View>
-          </Pressable>
+            <Text style={[styles.listenMeta, (live || state === "error") && styles.listenMetaLive]}>{finishing ? "请稍候" : active ? audio : "轻触"}</Text>
+          </View>
 
           <View style={styles.signalRail}>
             {Array.from({ length: 12 }).map((_, index) => (
@@ -225,7 +233,7 @@ export default function ListeningScreen() {
             <Metric label="提醒" value={levelLabel[level]} />
             <Metric label="麦克风" value={audio} />
           </View>
-        </View>
+        </Pressable>
 
         <View style={[styles.transcriptDock, compact && styles.transcriptDockCompact]}>
           <View style={styles.transcriptHeader}>
@@ -236,10 +244,17 @@ export default function ListeningScreen() {
               <Ionicons color={colors.muted} name="chatbubble-ellipses-outline" size={17} />
             )}
           </View>
-          <Text numberOfLines={compact ? 2 : 3} style={[styles.transcript, !transcript && !partial && styles.empty]}>
-            {transcript || partial ? transcript : "等待转写"}
-            {partial ? <Text style={styles.partial}> {partial}</Text> : null}
-          </Text>
+          <ScrollView
+            ref={transcriptScroll}
+            onContentSizeChange={() => transcriptScroll.current?.scrollToEnd({ animated: true })}
+            showsVerticalScrollIndicator={false}
+            style={styles.transcriptScroll}
+          >
+            <Text style={[styles.transcript, !transcript && !partial && styles.empty]}>
+              {transcript || partial ? transcript : "等待转写"}
+              {partial ? <Text style={styles.partial}> {partial}</Text> : null}
+            </Text>
+          </ScrollView>
         </View>
       </View>
 
@@ -271,9 +286,8 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   screenContent: { flex: 1, gap: 0, padding: 14, paddingBottom: 12 },
-  screenContentDesktop: { alignSelf: "center", maxWidth: 860, width: "100%" },
   appShell: { flex: 1, gap: 10, minHeight: 0 },
-  header: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", minHeight: 40 },
+  monitorHeader: { alignItems: "center", alignSelf: "stretch", flexDirection: "row", justifyContent: "space-between", minHeight: 40 },
   title: { color: colors.ink, fontFamily: font, fontSize: 24, fontWeight: "800", letterSpacing: 0 },
   statePill: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 999, borderWidth: 1, minWidth: 76, paddingHorizontal: 12, paddingVertical: 7 },
   statePillLive: { backgroundColor: colors.moss, borderColor: colors.moss },
@@ -281,16 +295,15 @@ const styles = StyleSheet.create({
   statePillError: { backgroundColor: colors.clay, borderColor: colors.clay },
   statePillText: { color: colors.muted, fontFamily: font, fontSize: 13, fontWeight: "800" },
   statePillTextActive: { color: colors.surface },
-  monitor: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 8, borderWidth: 1, flex: 1, gap: 14, justifyContent: "center", minHeight: 0, overflow: "hidden", padding: 14 },
+  monitor: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 8, borderWidth: 1, flex: 1, gap: 14, justifyContent: "space-between", minHeight: 0, overflow: "hidden", padding: 14 },
   monitorCompact: { gap: 9, padding: 10 },
   monitorLive: { backgroundColor: "#F1F6E9", borderColor: colors.moss },
   monitorRisk: { backgroundColor: "#FAF1E4", borderColor: colors.amber },
   monitorError: { backgroundColor: "#F7E8E2", borderColor: colors.clay },
-  listenButton: { alignItems: "center", justifyContent: "center", width: "100%" },
-  listenButtonCompact: { flexShrink: 1 },
+  listenTarget: { alignItems: "center", flexShrink: 1, gap: 8, justifyContent: "center", width: "100%" },
+  listenTargetCompact: { gap: 5 },
   ringStage: { alignItems: "center", aspectRatio: 1, justifyContent: "center", maxWidth: 290, minWidth: 210, width: "62%" },
   ringStageCompact: { maxWidth: 220, minWidth: 172, width: "58%" },
-  ringStageDesktop: { maxWidth: 320, width: "42%" },
   outerRing: { backgroundColor: colors.leaf, borderRadius: 999, height: "94%", position: "absolute", width: "94%" },
   outerRingLive: { backgroundColor: colors.moss },
   innerRing: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.leaf, borderRadius: 999, borderWidth: 16, gap: 5, height: "76%", justifyContent: "center", width: "76%" },
@@ -299,8 +312,8 @@ const styles = StyleSheet.create({
   listenTitle: { color: colors.ink, fontFamily: font, fontSize: 34, fontWeight: "800", letterSpacing: 0 },
   listenTitleCompact: { fontSize: 28 },
   listenTitleLive: { color: colors.surface },
-  listenMeta: { color: colors.muted, fontFamily: font, fontSize: 13, fontWeight: "800" },
-  listenMetaLive: { color: colors.leaf },
+  listenMeta: { color: colors.muted, fontFamily: font, fontSize: 13, fontWeight: "800", minHeight: 18, textAlign: "center" },
+  listenMetaLive: { color: colors.moss },
   signalRail: { alignItems: "center", flexDirection: "row", gap: 5, height: 48, justifyContent: "center", width: "100%" },
   signalBar: { backgroundColor: "#DFD9CA", borderRadius: 99, width: 8 },
   signalBarOn: { backgroundColor: colors.moss },
@@ -309,10 +322,11 @@ const styles = StyleSheet.create({
   metric: { backgroundColor: "rgba(255,253,247,0.62)", borderColor: colors.line, borderRadius: 8, borderWidth: 1, flex: 1, gap: 3, minWidth: 0, paddingHorizontal: 10, paddingVertical: 8 },
   metricLabel: { color: colors.muted, fontFamily: font, fontSize: 11, fontWeight: "800" },
   metricValue: { color: colors.ink, fontFamily: font, fontSize: 13, fontWeight: "800" },
-  transcriptDock: { backgroundColor: "#F8F6EF", borderColor: colors.line, borderRadius: 8, borderWidth: 1, gap: 7, minHeight: 112, padding: 12 },
-  transcriptDockCompact: { minHeight: 88, padding: 10 },
+  transcriptDock: { backgroundColor: "#F8F6EF", borderColor: colors.line, borderRadius: 8, borderWidth: 1, gap: 8, minHeight: 168, padding: 12 },
+  transcriptDockCompact: { minHeight: 134, padding: 10 },
   transcriptHeader: { alignItems: "center", flexDirection: "row", gap: 10, justifyContent: "space-between" },
   panelLabel: { color: colors.ink, fontFamily: font, fontSize: 13, fontWeight: "800" },
+  transcriptScroll: { flex: 1, minHeight: 0 },
   transcript: { color: colors.muted, fontFamily: font, fontSize: 15, lineHeight: 23 },
   partial: { color: colors.ink, fontWeight: "700" },
   empty: { color: colors.muted },

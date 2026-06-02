@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { DailySummary } from "@chill/shared";
-import { PageTitle, Screen } from "@/components/Screen";
+import { Screen } from "@/components/Screen";
 import { demoHistory } from "@/data/demoHistory";
 import { colors, font } from "@/theme";
 
@@ -74,9 +74,7 @@ export default function HistoryScreen() {
   const avg = monthSummaries.length ? Math.round((monthSummaries.reduce((sum, item) => sum + item.rating, 0) / monthSummaries.length) * 10) / 10 : 0;
 
   return (
-    <Screen>
-      <PageTitle title="日历回顾" subtitle="按月查看每天的平稳度、提醒和会话数量。" />
-
+    <Screen contentStyle={styles.screenContent}>
       <View style={styles.monthPanel}>
         <View style={styles.monthHeader}>
           <View>
@@ -165,6 +163,7 @@ function Metric({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: st
 }
 
 const styles = StyleSheet.create({
+  screenContent: { gap: 12, padding: 14, paddingBottom: 24 },
   monthPanel: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 8, borderWidth: 1, gap: 14, padding: 14 },
   monthHeader: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", gap: 12 },
   monthTitle: { color: colors.ink, fontFamily: font, fontSize: 24, fontWeight: "800", letterSpacing: 0 },

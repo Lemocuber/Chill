@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { BackendHealth } from "@chill/shared";
 import { Card } from "@/components/Card";
-import { PageTitle, Screen } from "@/components/Screen";
+import { Screen } from "@/components/Screen";
 import { StatusPill } from "@/components/StatusPill";
 import { backendUrl, getBackendHealth } from "@/lib/backend";
 import { colors, font } from "@/theme";
@@ -16,8 +16,7 @@ export default function SettingsScreen() {
   }, []);
 
   return (
-    <Screen>
-      <PageTitle title="调试设置" subtitle="后端、提供商和本地留存状态集中放在这里，不占用监听主屏。" />
+    <Screen contentStyle={styles.screenContent}>
       <Card>
         <View style={styles.headerRow}>
           <Text style={styles.sectionTitle}>后端连接</Text>
@@ -46,7 +45,7 @@ export default function SettingsScreen() {
           <Ionicons color={colors.clay} name="warning-outline" size={22} />
           <View style={styles.warningCopy}>
             <Text style={styles.warningTitle}>调试保留已开启</Text>
-            <Text style={styles.warningText}>当前 MVP 会保留转写、情绪、决策和提醒事件。不要把 API Key 写入移动端或调试文件。</Text>
+            <Text style={styles.warningText}>当前 MVP 会保留转写、情绪、决策和提醒事件。</Text>
           </View>
         </View>
       </Card>
@@ -65,6 +64,7 @@ function InfoRow({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap;
 }
 
 const styles = StyleSheet.create({
+  screenContent: { gap: 12, padding: 14, paddingBottom: 24 },
   headerRow: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginBottom: 8 },
   sectionTitle: { color: colors.ink, fontFamily: font, fontSize: 16, fontWeight: "800" },
   row: { alignItems: "flex-start", borderTopColor: colors.line, borderTopWidth: 1, flexDirection: "row", gap: 10, paddingVertical: 12 },
