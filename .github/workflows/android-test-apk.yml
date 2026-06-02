@@ -15,7 +15,7 @@ on:
 
 jobs:
   build:
-    name: Build Android debug APK
+    name: Build Android tester APK
     runs-on: ubuntu-latest
     env:
       EXPO_PUBLIC_BACKEND_URL: ${{ vars.EXPO_PUBLIC_BACKEND_URL || secrets.EXPO_PUBLIC_BACKEND_URL || 'http://10.0.2.2:3000' }}
@@ -35,6 +35,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -49,15 +50,15 @@ jobs:
         run: npx expo prebuild --platform android --non-interactive --clean
         working-directory: apps/mobile
 
-      - name: Build debug APK
+      - name: Build release APK
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
         working-directory: apps/mobile/android
 
-      - name: Upload debug APK
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: chill-android-debug-apk
-          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          name: chill-android-tester-release-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
