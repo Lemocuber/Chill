@@ -111,6 +111,7 @@ Chill should be built as a React Native + Expo app with a local Node backend pro
 ## Provider Boundaries
 
 - Mobile app and web client only know the LAN proxy URL.
+- The mobile app reads the default proxy URL from `EXPO_PUBLIC_BACKEND_URL` / Expo app config and can persist a Settings override for Android device testing.
 - Node proxy owns provider credentials, endpoint selection, and provider-specific event translation.
 - `.env` stores `DASHSCOPE_API_KEY`, DeepSeek API key, selected Qwen region, and local port settings.
 - Proxy logs must redact API keys and avoid large raw audio dumps.

@@ -2,7 +2,7 @@
 
 ## Current Progress Snapshot
 
-Last updated: 2026-06-02.
+Last updated: 2026-06-03.
 
 We are currently in a **web-first real-provider tuning loop**. The local backend and Expo web app can run against real Qwen ASR and DeepSeek credentials. Recent work has focused on making the LLM decision boundary smaller and more inspectable, then tuning when it is called.
 
@@ -37,6 +37,7 @@ Not done yet:
 
 - Android physical-device recording validation.
 - Android foreground-service notification lifecycle.
+- GitHub-built Android APK installation and LAN backend validation on a physical device.
 - Screen-off/background recording behavior.
 - Android external-storage debug artifact validation under `/sdcard/Android/data/<package>/files`.
 - SFX/haptic tuning.
@@ -45,7 +46,7 @@ Not done yet:
 
 - [x] Confirm package name and Android app id: `dev.lemoc.chill`.
 - [x] Choose Expo SDK baseline: Expo 56 with `expo-audio`; `expo-av` is not used.
-- [x] Document initial Android permissions in `apps/mobile/app.json`.
+- [x] Document initial Android permissions in `apps/mobile/app.config.js`.
 - [x] Decide session id and debug file naming format: `session_<timestamp>_<hex>` with JSONL files under `sessions/<sessionId>/`.
 - [x] Define the simplified decision JSON schema in the backend decision boundary: `alert`, `level`, `message`.
 - [x] Confirm DeepSeek request parameters for `deepseek-v4-flash` with `thinking: { "type": "disabled" }`.
@@ -57,6 +58,8 @@ Not done yet:
 - [x] Add `expo-audio` recording dependency.
 - [x] Add foreground-service/native module strategy needed for Android microphone persistence.
 - [x] Add environment config and docs for LAN proxy URL testing with Android phones.
+- [x] Add GitHub Actions Android APK workflow for arm64-only CI builds.
+- [x] Add persisted Settings backend URL override for Android LAN testing.
 - [x] Add Chinese UI for connection state, recording state, transcript, and latest nudge.
 - [x] Decide main monitor UX: monitoring-first surface, minimal copy, no always-on provider/debug status field.
 
@@ -123,7 +126,7 @@ Not done yet:
 
 ## Phase 7: Validation
 
-- [ ] Validate local LAN connectivity from Android device to Node proxy with `HOST=0.0.0.0` and `EXPO_PUBLIC_BACKEND_URL=http://<computer-lan-ip>:3000`.
+- [ ] Validate local LAN connectivity from Android device to Node proxy with `HOST=0.0.0.0` and the Settings backend URL set to `http://<computer-lan-ip>:3000`.
 - [x] Validate Qwen ASR partial and final transcript handling with Mandarin speech in the web harness.
 - [x] Validate Qwen emotion capture and storage in backend session artifacts.
 - [x] Validate DeepSeek request/response debug artifacts contain transcript context and raw model content without API keys.
@@ -141,6 +144,8 @@ Not done yet:
 ## Current Android Status
 
 - LAN-ready mock/backend testing is unblocked when the backend binds to `0.0.0.0` and the mobile app points at the computer LAN IP.
+- GitHub Actions can generate an arm64-only Android APK artifact through the manual `Android APK` workflow.
+- Android Settings can persist a backend URL override, so LAN IP changes do not require rebuilding.
 - Android native microphone streaming is wired through `expo-audio` AudioStream, but still needs custom dev build and physical-device validation.
 - Foreground service persistence, notification permission flow, screen-off behavior, and debug audio files under Android app external storage remain deferred validation work.
 - Web microphone capture is available for foreground provider testing without Android; backend debug artifacts include raw `audio/input.pcm` and JSONL events.

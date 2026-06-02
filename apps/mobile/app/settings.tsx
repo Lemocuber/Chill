@@ -1,19 +1,61 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { BackendHealth } from "@chill/shared";
 import { Card } from "@/components/Card";
 import { Screen } from "@/components/Screen";
 import { StatusPill } from "@/components/StatusPill";
-import { backendUrl, getBackendHealth } from "@/lib/backend";
+import { getBackendHealth, getDefaultBackendUrl, loadBackendUrl, normalizeBackendUrl, resetBackendUrl, setBackendUrl } from "@/lib/backend";
 import { colors, font } from "@/theme";
 
 export default function SettingsScreen() {
   const [health, setHealth] = useState<BackendHealth | null>(null);
+  const [url, setUrl] = useState(getDefaultBackendUrl());
+  const [draft, setDraft] = useState(getDefaultBackendUrl());
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const refreshHealth = useCallback(async (targetUrl?: string) => setHealth(await getBackendHealth(targetUrl)), []);
 
   useEffect(() => {
-    getBackendHealth().then(setHealth);
-  }, []);
+    loadBackendUrl().then(current => {
+      setUrl(current);
+      setDraft(current);
+      refreshHealth(current);
+    });
+  }, [refreshHealth]);
+
+  const saveBackendUrl = async () => {
+    const next = normalizeBackendUrl(draft);
+    if (!next) {
+      setMessage("请输入后端地址。");
+      return;
+    }
+    setSaving(true);
+    setMessage("");
+    try {
+      const saved = await setBackendUrl(next);
+      setUrl(saved);
+      setDraft(saved);
+      await refreshHealth(saved);
+      setMessage("已保存。重新开始监听后生效。");
+    } catch {
+      setMessage("保存失败。");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const restoreDefault = async () => {
+    setSaving(true);
+    setMessage("");
+    const next = await resetBackendUrl();
+    setUrl(next);
+    setDraft(next);
+    await refreshHealth(next);
+    setSaving(false);
+    setMessage("已恢复默认地址。");
+  };
 
   return (
     <Screen contentStyle={styles.screenContent}>
@@ -22,7 +64,28 @@ export default function SettingsScreen() {
           <Text style={styles.sectionTitle}>后端连接</Text>
           <StatusPill label={health?.ok ? "在线" : "未连接"} tone={health?.ok ? "ok" : "idle"} />
         </View>
-        <InfoRow icon="server-outline" label="地址" value={backendUrl} />
+        <TextInput
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          onChangeText={setDraft}
+          placeholder="http://192.168.1.10:3000"
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+          value={draft}
+        />
+        <View style={styles.actions}>
+          <Pressable disabled={saving} onPress={saveBackendUrl} style={({ pressed }) => [styles.actionButton, pressed && styles.pressed, saving && styles.disabled]}>
+            <Ionicons color={colors.surface} name="save-outline" size={17} />
+            <Text style={styles.actionButtonText}>{saving ? "保存中" : "保存"}</Text>
+          </Pressable>
+          <Pressable disabled={saving} onPress={restoreDefault} style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed, saving && styles.disabled]}>
+            <Ionicons color={colors.moss} name="refresh-outline" size={17} />
+            <Text style={styles.secondaryButtonText}>默认</Text>
+          </Pressable>
+        </View>
+        <InfoRow icon="server-outline" label="当前" value={url} />
+        {message ? <Text style={styles.message}>{message}</Text> : null}
         <InfoRow icon="pulse-outline" label="模式" value={health?.mode === "provider" ? "真实提供商" : health?.mode === "mock" ? "本机模拟" : "等待连接"} />
         <InfoRow icon="time-outline" label="启动" value={health?.startedAt || "等待连接"} />
       </Card>
@@ -67,6 +130,45 @@ const styles = StyleSheet.create({
   screenContent: { gap: 12, padding: 14, paddingBottom: 24 },
   headerRow: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginBottom: 8 },
   sectionTitle: { color: colors.ink, fontFamily: font, fontSize: 16, fontWeight: "800" },
+  input: {
+    backgroundColor: colors.quiet,
+    borderColor: colors.line,
+    borderRadius: 8,
+    borderWidth: 1,
+    color: colors.ink,
+    fontFamily: font,
+    fontSize: 15,
+    marginTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 11
+  },
+  actions: { flexDirection: "row", gap: 10, paddingTop: 10 },
+  actionButton: {
+    alignItems: "center",
+    backgroundColor: colors.moss,
+    borderRadius: 8,
+    flexDirection: "row",
+    gap: 7,
+    justifyContent: "center",
+    minHeight: 42,
+    paddingHorizontal: 16
+  },
+  actionButtonText: { color: colors.surface, fontFamily: font, fontSize: 14, fontWeight: "800" },
+  secondaryButton: {
+    alignItems: "center",
+    borderColor: colors.line,
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 7,
+    justifyContent: "center",
+    minHeight: 42,
+    paddingHorizontal: 16
+  },
+  secondaryButtonText: { color: colors.moss, fontFamily: font, fontSize: 14, fontWeight: "800" },
+  message: { color: colors.moss, fontFamily: font, fontSize: 13, paddingTop: 8 },
+  pressed: { opacity: 0.72 },
+  disabled: { opacity: 0.56 },
   row: { alignItems: "flex-start", borderTopColor: colors.line, borderTopWidth: 1, flexDirection: "row", gap: 10, paddingVertical: 12 },
   label: { color: colors.ink, fontFamily: font, fontSize: 14, fontWeight: "800", width: 76 },
   value: { color: colors.muted, flex: 1, fontFamily: font, fontSize: 14, lineHeight: 20 },

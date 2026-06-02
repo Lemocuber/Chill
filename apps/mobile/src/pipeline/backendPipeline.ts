@@ -55,7 +55,7 @@ export class BackendChillPipeline implements ChillPipeline {
     this.emit({ type: "connection", status: "connecting", at: new Date().toISOString() });
     this.emit({ type: "session", state: "connecting", sessionId: this.sessionId, at: new Date().toISOString() });
 
-    const socket = new WebSocket(asrWsUrl(this.sessionId));
+    const socket = new WebSocket(await asrWsUrl(this.sessionId));
     this.socket = socket;
     socket.binaryType = "arraybuffer";
     socket.onopen = () => {
@@ -184,7 +184,7 @@ export class BackendChillPipeline implements ChillPipeline {
       context,
       sessionStartedAt: this.startedAt
     };
-    const response = await fetch(`${backendUrl}/decision`, {
+    const response = await fetch(`${await backendUrl()}/decision`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input)

@@ -63,11 +63,17 @@ EXPO_PUBLIC_BACKEND_URL=http://<computer-lan-ip>:3000
 ```
 
 The default `HOST=127.0.0.1` is intentionally loopback-only for local desktop development. `HOST=0.0.0.0` exposes the dev backend to devices on reachable networks, so use it only on trusted LANs and keep provider keys in your local `.env`.
+The installed app also has a Settings field for the backend URL, so device tests can change LAN addresses without rebuilding.
+
+## Android GitHub Build
+
+Run the `Android APK` GitHub Actions workflow manually and enter a backend URL reachable from the Android device, for example `http://192.168.1.10:3000`.
+The workflow prebuilds the Expo Android project on GitHub-hosted Linux, limits native architectures to `arm64-v8a`, assembles a release APK, and uploads it as the `chill-android-arm64-release` artifact.
 
 Android notes:
 
 - The app id remains `dev.lemoc.chill`.
-- `expo-audio` AudioStream is wired for native Android PCM capture in the app code, with microphone/background-recording/foreground-service permissions in `apps/mobile/app.json`.
+- `expo-audio` AudioStream is wired for native Android PCM capture in the app code, with microphone/background-recording/foreground-service permissions in `apps/mobile/app.config.js`.
 - Real Android background behavior still requires a custom dev build and physical-device validation. Avoid treating Expo web results as proof of foreground-service, screen-off, or OEM battery behavior.
 - Android external debug storage under `/sdcard/Android/data/dev.lemoc.chill/files` is not yet implemented; current audio/debug artifacts are persisted by the backend data dir.
 
