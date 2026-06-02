@@ -1,7 +1,7 @@
 import { buildDecisionContext, decisionTriggerEmotions } from "@chill/shared";
 import type { AlertLevel, ChillEmotion, DecisionInput, DecisionResult, PipelineEvent, TranscriptEvent } from "@chill/shared";
 import { createAudioCapture, type AudioCapture } from "@/audio/capture";
-import { asrWsUrl, backendUrl } from "@/lib/backend";
+import { getAsrWsUrl, getBackendUrl } from "@/lib/backend";
 import type { ChillPipeline, PipelineListener } from "./types";
 
 const id = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
@@ -55,7 +55,7 @@ export class BackendChillPipeline implements ChillPipeline {
     this.emit({ type: "connection", status: "connecting", at: new Date().toISOString() });
     this.emit({ type: "session", state: "connecting", sessionId: this.sessionId, at: new Date().toISOString() });
 
-    const socket = new WebSocket(asrWsUrl(this.sessionId));
+    const socket = new WebSocket(await getAsrWsUrl(this.sessionId));
     this.socket = socket;
     socket.binaryType = "arraybuffer";
     socket.onopen = () => {
@@ -184,7 +184,7 @@ export class BackendChillPipeline implements ChillPipeline {
       context,
       sessionStartedAt: this.startedAt
     };
-    const response = await fetch(`${backendUrl}/decision`, {
+    const response = await fetch(`${await getBackendUrl()}/decision`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input)
