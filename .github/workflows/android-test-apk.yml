@@ -46,8 +46,16 @@ jobs:
         run: npm run typecheck --workspace @chill/mobile
 
       - name: Prebuild Android project
-        run: npx expo prebuild --platform android --non-interactive --clean
+        run: CI=1 npx expo prebuild --platform android --clean
         working-directory: apps/mobile
+
+      - name: Guard Expo inline module watched directories
+        working-directory: apps/mobile/android
+        run: |
+          if ! awk '/^expo\.inlineModules\.watchedDirectories=/{ value=substr($0, index($0, "=")+1); gsub(/[[:space:]]/, "", value); if (value != "") found=1 } END { exit found ? 0 : 1 }' gradle.properties; then
+            printf '\nexpo.inlineModules.watchedDirectories=[]\n' >> gradle.properties
+          fi
+          grep -n '^expo\.inlineModules\.watchedDirectories=' gradle.properties
 
       - name: Configure Gradle memory
         working-directory: apps/mobile/android
@@ -61,7 +69,15 @@ jobs:
 
       - name: Build release APK
         working-directory: apps/mobile/android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace --info --warning-mode all
+
+      - name: Upload Gradle reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chill-android-gradle-reports
+          path: apps/mobile/android/build/reports/**
+          if-no-files-found: ignore
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4
