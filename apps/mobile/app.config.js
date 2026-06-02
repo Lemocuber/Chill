@@ -7,14 +7,24 @@ module.exports = {
     scheme: "chill",
     version: "0.1.0",
     orientation: "portrait",
+    icon: "./assets/icon.png",
     userInterfaceStyle: "light",
     newArchEnabled: true,
     assetBundlePatterns: ["**/*"],
+    splash: {
+      image: "./assets/splash.png",
+      resizeMode: "contain",
+      backgroundColor: "#F5F2EA"
+    },
     extra: {
       backendUrl
     },
     android: {
       package: "dev.lemoc.chill",
+      adaptiveIcon: {
+        foregroundImage: "./assets/adaptive-icon.png",
+        backgroundColor: "#F5F2EA"
+      },
       permissions: [
         "RECORD_AUDIO",
         "MODIFY_AUDIO_SETTINGS",
