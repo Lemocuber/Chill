@@ -16,7 +16,7 @@ on:
 jobs:
   build:
     name: Build Android tester APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       EXPO_PUBLIC_BACKEND_URL: ${{ vars.EXPO_PUBLIC_BACKEND_URL || secrets.EXPO_PUBLIC_BACKEND_URL || 'http://10.0.2.2:3000' }}
 
@@ -49,11 +49,19 @@ jobs:
         run: npx expo prebuild --platform android --non-interactive --clean
         working-directory: apps/mobile
 
-      - name: Build release APK
-        run: |
-          chmod +x ./gradlew
-          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+      - name: Configure Gradle memory
         working-directory: apps/mobile/android
+        run: |
+          cat >> gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8
+          org.gradle.daemon=false
+          org.gradle.parallel=false
+          org.gradle.workers.max=2
+          EOF
+
+      - name: Build release APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4
