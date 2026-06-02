@@ -8,9 +8,21 @@ const id = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString
 const finishCloseMs = 12_500;
 const stopSettleMs = 15_000;
 const captureStopGraceMs = 1_500;
+const volumeThrottleMs = 80;
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const levels = ["none", "soft", "urgent"] as const;
 const isLevel = (value: unknown): value is AlertLevel => levels.includes(value as AlertLevel);
+const pcm16Volume = (chunk: ArrayBuffer) => {
+  const view = new DataView(chunk);
+  const samples = Math.floor(chunk.byteLength / 2);
+  if (!samples) return 0;
+  let energy = 0;
+  for (let index = 0; index < samples; index += 1) {
+    const sample = view.getInt16(index * 2, true) / 32768;
+    energy += sample * sample;
+  }
+  return Math.min(1, Math.pow(Math.sqrt(energy / samples) / 0.18, 0.72));
+};
 
 export class BackendChillPipeline implements ChillPipeline {
   private listeners = new Set<PipelineListener>();
@@ -23,6 +35,8 @@ export class BackendChillPipeline implements ChillPipeline {
   private finals: string[] = [];
   private stopRequested = false;
   private settled = true;
+  private volume = 0;
+  private lastVolumeAt = 0;
 
   subscribe(listener: PipelineListener) {
     this.listeners.add(listener);
@@ -35,6 +49,8 @@ export class BackendChillPipeline implements ChillPipeline {
     this.finals = [];
     this.stopRequested = false;
     this.settled = false;
+    this.volume = 0;
+    this.lastVolumeAt = 0;
     this.clearTimers();
     this.emit({ type: "connection", status: "connecting", at: new Date().toISOString() });
     this.emit({ type: "session", state: "connecting", sessionId: this.sessionId, at: new Date().toISOString() });
@@ -98,6 +114,7 @@ export class BackendChillPipeline implements ChillPipeline {
   private async startAudio() {
     this.capture = createAudioCapture({
       onChunk: chunk => {
+        this.emitVolume(pcm16Volume(chunk));
         if (!this.stopRequested && this.socket?.readyState === WebSocket.OPEN) this.socket.send(chunk);
       },
       onStatus: status =>
@@ -200,6 +217,14 @@ export class BackendChillPipeline implements ChillPipeline {
 
   private emit(event: PipelineEvent) {
     this.listeners.forEach(listener => listener(event));
+  }
+
+  private emitVolume(next: number) {
+    const now = Date.now();
+    this.volume = this.volume * 0.68 + next * 0.32;
+    if (now - this.lastVolumeAt < volumeThrottleMs) return;
+    this.lastVolumeAt = now;
+    this.emit({ type: "audio.volume", volume: this.volume, at: new Date(now).toISOString() });
   }
 
   private clearTimers() {

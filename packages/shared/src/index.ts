@@ -102,6 +102,7 @@ export type PipelineEvent =
       platform?: string;
       at: string;
     }
+  | { type: "audio.volume"; volume: number; at: string }
   | { type: "decision"; decision: DecisionResult }
   | AlertEvent
   | { type: "error"; message: string; at: string };

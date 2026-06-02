@@ -7,6 +7,7 @@ const id = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString
 export class MockChillPipeline implements ChillPipeline {
   private listeners = new Set<PipelineListener>();
   private timers: ReturnType<typeof setTimeout>[] = [];
+  private volumeTimer?: ReturnType<typeof setInterval>;
   private sessionId = id("session");
   private startedAt = new Date().toISOString();
 
@@ -20,6 +21,7 @@ export class MockChillPipeline implements ChillPipeline {
     this.startedAt = new Date().toISOString();
     this.emit({ type: "connection", status: "mock", detail: "本机模拟事件", at: new Date().toISOString() });
     this.emit({ type: "session", state: "listening", sessionId: this.sessionId, at: new Date().toISOString() });
+    this.startVolume();
     [
       { text: "我们先把题目读一遍。", emotion: "neutral", delay: 700 },
       { text: "你可以慢慢说，我在听。", emotion: "happy", delay: 2300 },
@@ -30,6 +32,9 @@ export class MockChillPipeline implements ChillPipeline {
   async stop() {
     this.timers.forEach(clearTimeout);
     this.timers = [];
+    if (this.volumeTimer) clearInterval(this.volumeTimer);
+    this.volumeTimer = undefined;
+    this.emit({ type: "audio.volume", volume: 0, at: new Date().toISOString() });
     this.emit({ type: "session", state: "stopped", sessionId: this.sessionId, at: new Date().toISOString() });
   }
 
@@ -70,6 +75,16 @@ export class MockChillPipeline implements ChillPipeline {
       level: decision.level,
       at: new Date().toISOString()
     });
+  }
+
+  private startVolume() {
+    if (this.volumeTimer) clearInterval(this.volumeTimer);
+    let tick = 0;
+    this.volumeTimer = setInterval(() => {
+      tick += 1;
+      const phrase = Math.sin(tick * 0.75) * 0.34 + Math.sin(tick * 1.7) * 0.18 + 0.38;
+      this.emit({ type: "audio.volume", volume: Math.max(0.04, Math.min(0.92, phrase)), at: new Date().toISOString() });
+    }, 110);
   }
 
   private emit(event: PipelineEvent) {

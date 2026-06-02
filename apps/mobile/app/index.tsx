@@ -23,11 +23,7 @@ const levelLabel: Record<AlertLevel, string> = {
   urgent: "马上停一下"
 };
 
-const levelWeight: Record<AlertLevel, number> = {
-  none: 0,
-  soft: 2,
-  urgent: 3
-};
+const signalBars = 32;
 
 const playNudgeSignal = () => {
   if (Platform.OS === "web") {
@@ -66,6 +62,7 @@ export default function ListeningScreen() {
   const [partial, setPartial] = useState("");
   const [transcript, setTranscript] = useState("");
   const [level, setLevel] = useState<AlertLevel>("none");
+  const [volume, setVolume] = useState(0);
   const [alert, setAlert] = useState<{ visible: boolean; text: string; level: AlertLevel }>({
     visible: false,
     text: "",
@@ -83,7 +80,7 @@ export default function ListeningScreen() {
     if (state === "error") return "需要处理";
     return "待命";
   }, [state]);
-  const activeBars = Math.min(12, (live ? 4 : 1) + levelWeight[level] * 2 + (partial ? 2 : 0));
+  const activeBars = live ? Math.round(Math.max(0, Math.min(1, volume)) * signalBars) : 0;
   const ringScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.08] });
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.32, 0.08] });
   const mainIcon = live ? "radio" : state === "error" ? "alert-circle-outline" : "radio-outline";
@@ -141,12 +138,17 @@ export default function ListeningScreen() {
     if (event.type === "session") {
       stateRef.current = event.state;
       setState(event.state);
-      if (event.state === "stopped" || event.state === "error") releasePipeline();
+      if (event.state === "stopped" || event.state === "error") {
+        setVolume(0);
+        releasePipeline();
+      }
     }
     if (event.type === "audio") {
       setAudio(event.status === "permission" ? "等待授权" : event.status === "capturing" ? "已开启" : event.status === "stopped" ? "已停止" : event.status === "unsupported" ? "不支持" : "麦克风错误");
+      if (event.status === "stopped" || event.status === "error" || event.status === "unsupported") setVolume(0);
       if (event.status === "error" || event.status === "unsupported") setErrorText(event.detail || "麦克风启动失败。");
     }
+    if (event.type === "audio.volume") setVolume(event.volume);
     if (event.type === "emotion") setEmotion(event.emotion);
     if (event.type === "transcript.partial") {
       setPartial(event.text);
@@ -176,6 +178,7 @@ export default function ListeningScreen() {
     setTranscript("");
     setPartial("");
     setLevel("none");
+    setVolume(0);
     unsubscribe.current?.();
     pipeline.current?.stop();
     pipeline.current = await createPipeline();
@@ -223,7 +226,7 @@ export default function ListeningScreen() {
           </View>
 
           <View style={styles.signalRail}>
-            {Array.from({ length: 12 }).map((_, index) => (
+            {Array.from({ length: signalBars }).map((_, index) => (
               <View key={index} style={[styles.signalBar, index < activeBars && styles.signalBarOn, level === "urgent" && index < activeBars && styles.signalBarHot, { height: 10 + (index % 4) * (compact ? 7 : 10) }]} />
             ))}
           </View>
@@ -314,8 +317,8 @@ const styles = StyleSheet.create({
   listenTitleLive: { color: colors.surface },
   listenMeta: { color: colors.muted, fontFamily: font, fontSize: 13, fontWeight: "800", minHeight: 18, textAlign: "center" },
   listenMetaLive: { color: colors.moss },
-  signalRail: { alignItems: "center", flexDirection: "row", gap: 5, height: 48, justifyContent: "center", width: "100%" },
-  signalBar: { backgroundColor: "#DFD9CA", borderRadius: 99, width: 8 },
+  signalRail: { alignItems: "center", flexDirection: "row", gap: 3, height: 48, justifyContent: "center", width: "100%" },
+  signalBar: { backgroundColor: "#DFD9CA", borderRadius: 99, width: 2 },
   signalBarOn: { backgroundColor: colors.moss },
   signalBarHot: { backgroundColor: colors.clay },
   metrics: { flexDirection: "row", gap: 8, maxWidth: 520, width: "100%" },
