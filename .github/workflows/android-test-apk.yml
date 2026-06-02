@@ -52,7 +52,7 @@ jobs:
       - name: Build release APK
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
         working-directory: apps/mobile/android
 
       - name: Upload release APK
