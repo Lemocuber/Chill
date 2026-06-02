@@ -49,6 +49,14 @@ jobs:
         run: npx expo prebuild --platform android --non-interactive --clean
         working-directory: apps/mobile
 
+      - name: Guard Expo inline module watched directories
+        working-directory: apps/mobile/android
+        run: |
+          if ! awk '/^expo\.inlineModules\.watchedDirectories=/{ value=substr($0, index($0, "=")+1); gsub(/[[:space:]]/, "", value); if (value != "") found=1 } END { exit found ? 0 : 1 }' gradle.properties; then
+            printf '\nexpo.inlineModules.watchedDirectories=[]\n' >> gradle.properties
+          fi
+          grep -n '^expo\.inlineModules\.watchedDirectories=' gradle.properties
+
       - name: Configure Gradle memory
         working-directory: apps/mobile/android
         run: |
