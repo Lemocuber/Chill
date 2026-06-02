@@ -2,6 +2,16 @@ name: Android test APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - dev
+    paths:
+      - .github/workflows/android-test-apk.yml
+      - apps/mobile/**
+      - packages/shared/**
+      - package.json
+      - package-lock.json
+      - tsconfig.base.json
 
 jobs:
   build:
@@ -51,4 +61,3 @@ jobs:
           name: chill-android-debug-apk
           path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
